@@ -1,0 +1,131 @@
+import { describe, expect, it, vi } from "vitest";
+import * as admin from "@/server/services/superadmin";
+import * as auth from "@/server/services/auth";
+import * as bookings from "@/server/services/bookings";
+import * as guests from "@/server/services/guests";
+import * as reports from "@/server/services/reports";
+import * as rooms from "@/server/services/rooms";
+import { cash, newHotel, PASSWORD, refused, type TestHotel } from "./helpers";
+
+// Bugs that were found by hand once. Each test keeps one of them from coming back.
+const jar = vi.hoisted(() => ({ token: "" }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ refresh: () => {} }));
+vi.mock("next/navigation", () => ({ redirect: () => { throw new Error("redirect"); }, notFound: () => { throw new Error("not found"); } }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (jar.token ? { value: jar.token } : undefined) }) }));
+const actions = await import("@/actions/hotel");
+
+/** A guest who should have left yesterday and is still in the room. */
+async function lateGuest(h: TestHotel, room = 101, name = "Late Guest") {
+  const id = await h.book(room, -2, 1, { name });
+  await bookings.checkIn(h.ctx, id);
+  await bookings.editBooking(h.ctx, id, h.stay(room, -2, -1, { name }));
+  return id;
+}
+const all = { status: "All", q: "" };
+const names = (r: reports.ReportData) => r.rows.map((x) => ("guestName" in x ? x.guestName : "")).filter(Boolean);
+
+describe("reports", () => {
+  it("a guest who is late to leave is still in the police and night audit reports", async () => {
+    const h = await newHotel();
+    await lateGuest(h);
+    for (const kind of ["Police Enquiry Report", "Night Audit Report"] as const) {
+      expect(names(await reports.report(h.ctx, { kind, from: h.today, to: h.today, ...all })), kind).toEqual(["Late Guest"]);
+      expect(names(await reports.report(h.ctx, { kind, from: h.day(1), to: h.day(1), ...all })), kind).toEqual([]);
+    }
+  });
+  it("Room Status: Checked in also finds guests who leave today and free stays", async () => {
+    const h = await newHotel();
+    await lateGuest(h);
+    await bookings.checkIn(h.ctx, await h.book(102, 0, 1, { name: "Free Guest", complimentary: true, rate: 0 }));
+    const rows = await reports.report(h.ctx, { kind: "Room Status Report", from: h.today, to: h.today, status: "Checked in", q: "" });
+    expect(names(rows)).toEqual(["Late Guest", "Free Guest"]);
+  });
+  it("Room Status on a past day shows who was there", async () => {
+    const h = await newHotel(), id = await h.book(101, -3, 1, { name: "Past Guest" });
+    await bookings.checkIn(h.ctx, id);
+    await bookings.checkOut(h.ctx, id, cash(4000));
+    const on = async (day: number) => names(await reports.report(h.ctx, { kind: "Room Status Report", from: h.day(day), to: h.day(day), ...all }));
+    expect(await on(-1)).toEqual(["Past Guest"]);
+    expect(await on(0)).toEqual([]);
+  });
+});
+
+describe("rooms", () => {
+  it("a guest can move to a room that was repaired before today", async () => {
+    const h = await newHotel(), id = await h.book(101, -3, 2);
+    await bookings.checkIn(h.ctx, id);
+    await rooms.setOutOfOrder(h.ctx, { roomId: h.room(102).id, from: h.day(-3), to: h.day(-1), reason: "Paint" });
+    expect((await bookings.exchangeOptions(h.ctx, id)).map((r) => r.number)).toContain(102);
+    await bookings.exchangeRoom(h.ctx, id, h.room(102).id);
+    // and can stay longer there
+    await bookings.editBooking(h.ctx, id, h.stay(102, -3, 3));
+    expect(await h.get(id)).toMatchObject({ roomNo: 102, nights: 6 });
+  });
+  it("a booking for past days cannot share nights with a guest who already left", async () => {
+    const h = await newHotel(), id = await h.book(101, -3, 0);
+    await h.book(102, 0, 1);
+    await bookings.editBooking(h.ctx, id, h.stay(101, -3, 1));
+    await bookings.checkIn(h.ctx, id);
+    await bookings.checkOut(h.ctx, id, cash(4000));
+    await refused(h.book(101, -2, 1), "Room 101 is not available");
+    await h.book(101, 0, 1);
+  });
+});
+
+describe("money", () => {
+  it("a discount never grows bigger than the bill, so later services are charged", async () => {
+    const h = await newHotel(), id = await h.book(101, 0, 2);
+    await bookings.checkIn(h.ctx, id);
+    await bookings.setDiscount(h.ctx, id, { value: 1500, type: "Amount" });
+    await bookings.editBooking(h.ctx, id, h.stay(101, 0, 1));
+    expect(await h.get(id)).toMatchObject({ discount: 1000, total: 0 });
+    await bookings.addService(h.ctx, id, { name: "Laundry", qty: 1, amount: 300 });
+    expect((await h.get(id)).balance).toBe(300);
+  });
+  it("an empty rate is refused, not saved as a free stay", async () => {
+    const h = await newHotel();
+    jar.token = (await auth.signIn(h.username, PASSWORD, false)).token;
+    const stay = h.stay(101, 0, 1);
+    for (const rate of ["", " ", null]) expect(await actions.createBookingAction(h.hotel.slug, { ...stay, rate } as never), `${rate}`).toMatchObject({ ok: false, error: "Enter a rate" });
+    expect((await actions.createBookingAction(h.hotel.slug, { ...stay, rate: "0" } as never)).ok).toBe(true);
+    expect(await actions.addPaymentAction(h.hotel.slug, { id: h.hotel.id, payment: { ...cash(1), amount: "" } } as never)).toMatchObject({ ok: false, error: "Enter an amount" });
+  });
+});
+
+describe("guests", () => {
+  it("the same name and phone with another ID number is another person", async () => {
+    const h = await newHotel(), person = (idNumber: string) => ({ ...bookings.blankGuest("Abel Test", "0900555140"), idNumber });
+    const a = await h.book(101, 0, 1, { guest: person("A1") }), b = await h.book(102, 0, 1, { guest: person("B2") }), c = await h.book(103, 0, 1, { guest: person("") });
+    expect((await h.get(a)).idNumber).toBe("A1");
+    expect((await h.get(b)).idNumber).toBe("B2");
+    expect((await h.get(c)).guestId).toBe((await h.get(a)).guestId);
+  });
+  it("merging copies keeps VIP", async () => {
+    const h = await newHotel(), row = bookings.blankGuest("Vip Twice", "0900555141");
+    await h.book(101, 0, 1, { guest: row });
+    const [first] = await guests.listGuests(h.ctx, "vip twice");
+    await guests.saveGuest(h.ctx, first.id, { name: "Other" });
+    await h.book(102, 0, 1, { guest: { ...row, vip: true } });
+    await guests.saveGuest(h.ctx, first.id, { name: "Vip Twice" });
+    expect(await guests.removeDuplicates(h.ctx)).toBe(1);
+    expect(await guests.listGuests(h.ctx, "vip twice")).toMatchObject([{ vip: true, stays: 2 }]);
+  });
+});
+
+describe("signing in", () => {
+  it("many wrong passwords at the same moment do not get past the limit", async () => {
+    const h = await newHotel();
+    const tries = await Promise.allSettled(Array.from({ length: 30 }, () => auth.signIn(h.username, "wrong-password", false)));
+    const guessed = tries.filter((t) => t.status === "rejected" && /Wrong username/.test(String(t.reason))).length;
+    expect(guessed).toBeLessThanOrEqual(10);
+    // the ones that were let through count, so only the rest of the 10 are left
+    for (let i = guessed; i < 10; i++) await refused(auth.signIn(h.username, "wrong-password", false), "Wrong username");
+    await refused(auth.signIn(h.username, PASSWORD, false), "Too many wrong passwords");
+  });
+  it("a long hotel name still gives a Hotel ID", async () => {
+    const slug = `${"a".repeat(59)} long name ${Date.now()}`;
+    const name = `long.${Date.now()}`;
+    await admin.addHotel("superadmin", { name: "Long", slug, city: "", phone: "", currency: "ETB", timeZone: "Africa/Nairobi", admin: "x", username: name, password: PASSWORD });
+  });
+});

@@ -6,8 +6,11 @@ import { round2 } from "@/lib/money";
 export const id = z.uuid("Choose from the list");
 export const text = z.string().max(500, "This text is too long");
 export const day = (label = "Date") => z.string().refine(isDay, `${label} is not a valid date`);
-export const amount = (label = "Amount") => z.coerce.number(`Enter an ${label.toLowerCase()}`).max(1e10, `${label} is too large`).transform(round2);
-export const positive = (label = "Amount") => amount(label).refine((n) => n > 0, `Enter an ${label.toLowerCase()}`);
+const enter = (label: string) => `Enter ${/^[aeiou]/i.test(label) ? "an" : "a"} ${label.toLowerCase()}`;
+/** An empty field is a mistake. Without this it would count as 0. */
+const filled = (v: unknown) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : v);
+export const amount = (label = "Amount") => z.preprocess(filled, z.coerce.number(enter(label)).max(1e10, `${label} is too large`)).transform(round2);
+export const positive = (label = "Amount") => amount(label).refine((n) => n > 0, enter(label));
 const count = (label: string, max: number) => z.coerce.number(`Enter ${label}`).int(`${label} must be a whole number`).min(1, `Enter ${label}`).max(max, `${label} can be at most ${max}`);
 
 const optionalDay = z.union([z.literal("").transform(() => null), z.null(), day("Date of Birth")]);

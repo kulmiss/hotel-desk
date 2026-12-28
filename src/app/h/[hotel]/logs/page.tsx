@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Logs" };
 const KINDS = { payments: ["Payment", "Deposit"], ooo: ["Out Of Order"], comp: ["Complimentary"] };
 
 export default async function LogsPage({ params, searchParams }: PageProps<"/h/[hotel]/logs">) {
-  const ctx = await requireHotel((await params).hotel, "Logs"), q = await searchParams, now = today(ctx), types = await listRoomTypes(ctx), text = (k: string) => String(q[k] ?? "").slice(0, 60);
+  const ctx = await requireHotel((await params).hotel, "Logs"), q = await searchParams, now = today(ctx), types = await listRoomTypes(ctx), text = (k: string) => String(q[k] ?? "").replaceAll("\0", "").slice(0, 60);
   const from = isDay(q.from) ? q.from : addDays(now, -1), to = isDay(q.to) ? q.to : now, roomType = types.some((t) => t.name === q.roomType) ? String(q.roomType) : "All", room = /^\d{1,6}$/.test(text("room")) ? +text("room") : null;
   const on = { payments: q.payments === "1", ooo: q.ooo === "1", comp: q.comp === "1" };
   const logs = await listLogs(ctx, { from, to, roomType, room, folio: text("folio"), ref: text("ref"), actions: (Object.keys(KINDS) as (keyof typeof KINDS)[]).flatMap((k) => (on[k] ? KINDS[k] : [])) });

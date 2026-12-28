@@ -17,7 +17,7 @@ const fileName = (t: string) => t.replace(/[^\w -]+/g, "").trim() || APP_NAME;
 export async function toExcel(s: Sheet) {
   const { default: write } = await import("write-excel-file/browser");
   const line = (r: Cell[], bold = false) => r.map((v) => (typeof v === "number"
-    ? { value: v, type: Number, format: "#,##0.##", ...(bold ? { fontWeight: "bold" as const } : {}) }
+    ? { value: v, type: Number, format: Number.isInteger(v) ? "#,##0" : "#,##0.00", ...(bold ? { fontWeight: "bold" as const } : {}) }
     : { value: v, type: String, ...(bold ? { fontWeight: "bold" as const } : {}) }));
   const data = [line(s.head, true), ...s.rows.map((r) => line(r)), ...(s.foot ? [line(s.foot, true)] : [])];
   await write(data, { columns: s.head.map((h, i) => ({ width: Math.min(40, Math.max(h.length, ...s.rows.slice(0, 200).map((r) => String(r[i] ?? "").length)) + 2) })) })

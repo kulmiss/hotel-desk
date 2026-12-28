@@ -15,7 +15,7 @@ export type UserRow = {
 };
 export type SuperadminLog = { id: number; at: string; action: string; details: string; changedBy: string };
 
-export const slugify = (t: string) => t.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+export const slugify = (t: string) => t.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-/, "").slice(0, 60).replace(/-$/, "");
 
 export const listHotels = () => db()<HotelRow[]>`
   select h.*, (select count(*)::int from rooms where hotel_id = h.id and active) as rooms,

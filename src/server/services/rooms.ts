@@ -18,21 +18,26 @@ export const maintenanceBetween = (tx: Tx, from: string, to: string) => tx<Maint
   from maintenance m join rooms r on r.id = m.room_id join room_types t on t.id = r.room_type_id
   where m.from_date <= ${to} and m.to_date > ${from} order by m.from_date, r.number`;
 
-/** Rooms with no booking and no maintenance on any night from "from" up to "to". */
-export const freeRooms = (tx: Tx, from: string, to: string, o: { typeId?: string; skipBooking?: string | null } = {}) =>
+/**
+ * Rooms with no booking and no maintenance on any night from "from" up to "to". For a guest who is
+ * already in the hotel, "since" is today: who left or what was repaired before it does not matter.
+ */
+export const freeRooms = (tx: Tx, from: string, to: string, o: { typeId?: string; skipBooking?: string | null; since?: string } = {}) =>
   tx<{ id: string; number: number; roomTypeId: string; roomType: string }[]>`
   select r.id, r.number, r.room_type_id, t.name as room_type from rooms r join room_types t on t.id = r.room_type_id
   where r.active ${o.typeId ? tx`and r.room_type_id = ${o.typeId}` : tx``}
     and not exists (select 1 from bookings b where b.room_id = r.id and b.status in ('Assigned', 'Checked in')
       and b.check_in < ${to} and b.check_out > ${from} ${o.skipBooking ? tx`and b.id <> ${o.skipBooking}` : tx``})
-    and not exists (select 1 from maintenance m where m.room_id = r.id and m.from_date < ${to} and m.to_date > ${from})
+    and not exists (select 1 from bookings b where b.room_id = r.id and b.status = 'Checked out'
+      and b.check_in < ${to} and b.check_out > ${o.since ?? from})
+    and not exists (select 1 from maintenance m where m.room_id = r.id and m.from_date < ${to} and m.to_date > ${o.since ?? from})
   order by r.number`;
 
 /** Locks the room, so nobody else can book it until this transaction ends, and checks that it is free. */
-export async function takeRoom(tx: Tx, roomId: string, from: string, to: string, skipBooking?: string | null) {
+export async function takeRoom(tx: Tx, roomId: string, from: string, to: string, o: { skipBooking?: string | null; since?: string } = {}) {
   const [room] = await tx<{ number: number }[]>`select number from rooms where id = ${roomId} and active for update`;
   if (!room) throw new UserError("This room no longer exists");
-  const free = (await freeRooms(tx, from, to, { skipBooking })).find((r) => r.id === roomId);
+  const free = (await freeRooms(tx, from, to, o)).find((r) => r.id === roomId);
   if (!free) throw new UserError(`Room ${room.number} is not available for these dates`);
   return free;
 }

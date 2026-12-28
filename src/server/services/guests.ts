@@ -27,10 +27,12 @@ export const guestStays = (ctx: HotelContext, guestId: string) => inHotel(ctx, (
 
 const digits = (p: string) => p.replace(/\D/g, "").slice(-9);
 
-/** A returning guest has the same name and phone. Otherwise this is a new guest. */
+/** A returning guest has the same name and phone. Two different ID numbers are two people, as in findDuplicates. */
 export async function findOrAddGuest(tx: Tx, ctx: HotelContext, g: GuestInput): Promise<string> {
   const same = await tx<Guest[]>`select ${tx([...guestColumns])} from guests where lower(name) = lower(${g.name}) order by created_at`;
-  const old = same.find((x) => digits(x.phone) === digits(g.phone) && (digits(g.phone) || x.idNumber === g.idNumber));
+  const known = (x: Guest) => x.idNumber.trim().toLowerCase(), id = g.idNumber.trim().toLowerCase();
+  const near = same.filter((x) => digits(x.phone) === digits(g.phone));
+  const old = near.find((x) => known(x) === id) ?? (digits(g.phone) ? near.find((x) => !known(x) || !id) : undefined);
   if (old) {
     // what was typed now wins, but an empty field never erases what we know
     const news = Object.fromEntries(Object.entries(g).filter(([, v]) => v));
@@ -87,6 +89,7 @@ export async function removeDuplicates(ctx: HotelContext) {
         await tx`update guests g set ${tx(c)} = d.${tx(c)} from guests d
           where g.id = ${keep} and g.${tx(c)} ${empty} and d.id = (select x.id from guests x where x.id = any(${drop}) and not (x.${tx(c)} ${empty}) limit 1)`;
       }
+      await tx`update guests set vip = true where id = ${keep} and exists (select 1 from guests where id = any(${drop}) and vip)`;
       await tx`update guest_photos set guest_id = ${keep} where guest_id = (select guest_id from guest_photos where guest_id = any(${drop}) limit 1)
         and not exists (select 1 from guest_photos where guest_id = ${keep})`;
       await tx`delete from guests where id = any(${drop})`;
