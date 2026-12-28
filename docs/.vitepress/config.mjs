@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { fillProduct, product } from './product.mjs'
 
-// The publish workflow sets DOCS_BASE from the GitHub Pages address.
+// The path the site is served from. Set DOCS_BASE to an empty value for a domain root.
 const base = `${process.env.DOCS_BASE ?? '/hotel-desk'}/`.replace(/\/+$/, '/')
 
 export default defineConfig({
