@@ -8,7 +8,7 @@ import { GuestsTable } from "./GuestsTable";
 export const metadata: Metadata = { title: "Guests" };
 
 export default async function GuestsPage({ params, searchParams }: PageProps<"/h/[hotel]/guests">) {
-  const ctx = await requireHotel((await params).hotel, "Guests"), q = String((await searchParams).q ?? "").slice(0, 80), guests = [...(await listGuests(ctx, q))];
+  const ctx = await requireHotel((await params).hotel, "Guests"), q = String((await searchParams).q ?? "").replaceAll("\0", "").slice(0, 80), guests = [...(await listGuests(ctx, q))];
   return (
     <GuestsTable guests={guests}>
       {(q || guests.length >= GUEST_LIMIT) && <>

@@ -55,7 +55,7 @@ async function checkRoomType(tx: Tx, typeId: string) {
 }
 /** Takes the room for these dates, and makes sure it belongs to the chosen type. */
 async function takeRoomOf(tx: Tx, i: { roomId: string; roomTypeId: string; checkIn: string; checkOut: string }, skip?: string) {
-  const room = await takeRoom(tx, i.roomId, i.checkIn, i.checkOut, skip);
+  const room = await takeRoom(tx, i.roomId, i.checkIn, i.checkOut, { skipBooking: skip });
   if (room.roomTypeId !== i.roomTypeId) throw new UserError(`Room ${room.number} is a ${room.roomType}`);
 }
 
@@ -153,7 +153,11 @@ export async function importBookings(ctx: HotelContext, rows: { name: string; ph
 const refuseClosed = (b: Booking) => {
   if (["Cancelled", "No Show"].includes(b.status)) throw new UserError(`This booking is marked ${b.status}`);
 };
-async function refuseOverpaid(tx: Tx, id: string) {
+/** After a change that can make the bill smaller. */
+async function checkBill(tx: Tx, id: string) {
+  // a discount above the bill would also swallow services that are added later
+  await tx`update bookings b set discount = r.room_amount + r.services from booking_rows r
+    where b.id = ${id} and r.id = b.id and b.discount > r.room_amount + r.services`;
   const b = await getBooking(tx, id);
   if (b.balance < 0) throw new UserError(`The guest already paid ${money(b.paid)}, which is more than the new total`);
 }
@@ -172,7 +176,7 @@ export async function editBooking(ctx: HotelContext, id: string, { guest, extraG
     if (!here && !gone) await checkRoomType(tx, next.roomTypeId);
     const moved = next.roomId !== old.roomId || next.checkIn !== old.checkIn || next.checkOut !== old.checkOut;
     if (next.roomId && !gone && moved) {
-      if (here) await takeRoom(tx, next.roomId, next.checkIn, next.checkOut, id);
+      if (here) await takeRoom(tx, next.roomId, next.checkIn, next.checkOut, { skipBooking: id, since: today(ctx) });
       else await takeRoomOf(tx, { ...next, roomId: next.roomId }, id);
     } else if (next.roomId && !here && !gone && next.roomTypeId !== old.roomTypeId) {
       throw new UserError("Choose a Room No of the new Room Type");
@@ -188,7 +192,7 @@ export async function editBooking(ctx: HotelContext, id: string, { guest, extraG
       ...next, guestId, billTo: i.billTo.trim() || name, status: here || gone ? old.status : next.roomId ? "Assigned" : "Unassigned",
     })} where id = ${id}`;
     await saveExtraGuests(tx, ctx, id, extraGuests);
-    await refuseOverpaid(tx, id);
+    await checkBill(tx, id);
     const b = await getBooking(tx, id), changes = [
       old.checkIn !== b.checkIn || old.checkOut !== b.checkOut ? `Dates ${showDay(old.checkIn)}-${showDay(old.checkOut)} to ${showDay(b.checkIn)}-${showDay(b.checkOut)}` : "",
       old.rate !== b.rate ? `Rate ${money(old.rate)} to ${money(b.rate)}` : "",
@@ -246,18 +250,19 @@ export async function closeBooking(ctx: HotelContext, id: string, status: "Cance
 /** Free rooms a booking can move to. */
 export const exchangeOptions = (ctx: HotelContext, id: string) => inHotel(ctx, async (tx) => {
   const b = await getBooking(tx, id);
-  const free = await freeRooms(tx, b.checkIn, stayEnd(b, today(ctx)), { skipBooking: id });
+  const free = await freeRooms(tx, b.checkIn, stayEnd(b, today(ctx)), { skipBooking: id, since: sinceOf(b, today(ctx)) });
   return free.filter((r) => r.id !== b.roomId);
 });
 /** A guest who is late to leave needs the new room for tonight too. */
 const stayEnd = (b: Booking, now: string) => (b.status === "Checked in" && b.checkOut <= now ? addDays(now, 1) : b.checkOut);
+const sinceOf = (b: Booking, now: string) => (b.status === "Checked in" ? now : b.checkIn);
 
 export async function exchangeRoom(ctx: HotelContext, id: string, roomId: string) {
   return inHotel(ctx, async (tx) => {
     const b = await lockBooking(tx, id);
     if (!["Assigned", "Checked in"].includes(b.status)) throw new UserError(`This booking is ${b.status}`);
     if (roomId === b.roomId) throw new UserError("Choose another room");
-    const room = await takeRoom(tx, roomId, b.checkIn, stayEnd(b, today(ctx)), id);
+    const room = await takeRoom(tx, roomId, b.checkIn, stayEnd(b, today(ctx)), { skipBooking: id, since: sinceOf(b, today(ctx)) });
     const [other] = b.status === "Checked in" ? await tx<{ guestName: string }[]>`select guest_name from booking_rows where room_id = ${roomId} and status = 'Checked in'` : [];
     if (other) throw new UserError(`Room ${room.number} still has ${other.guestName}`);
     await tx`update bookings set room_id = ${roomId}, room_type_id = ${room.roomTypeId} where id = ${id}`;
@@ -282,7 +287,7 @@ export async function deleteService(ctx: HotelContext, id: string, serviceId: st
     const b = await lockBooking(tx, id);
     const [s] = await tx<Service[]>`delete from booking_services where id = ${serviceId} and booking_id = ${id} returning name, qty, amount`;
     if (!s) throw new UserError("This service was already deleted");
-    await refuseOverpaid(tx, id);
+    await checkBill(tx, id);
     await logHotel(tx, ctx, "Delete Service", `${s.name} x ${s.qty}, ${money(s.amount * s.qty)}`, { booking: b });
   });
 }

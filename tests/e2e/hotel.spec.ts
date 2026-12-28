@@ -173,6 +173,43 @@ test("a booking is edited, cancelled and stays in the logs", async () => {
   await expect(row("Sara Tesfaye")).toHaveCount(1);
 });
 
+test("Nights can be emptied and typed again, an empty Rate is refused, and a lost room is explained", async () => {
+  await page.goto(HOTEL + "/reservation");
+  await button("Create Reservation").click();
+  const w = win("New Reservation"), nights = w.getByLabel("Nights:");
+  await fill("New Reservation", { "Name:": "Typing Test", "Check-In Date:": day(20) });
+  await nights.press("End");
+  await nights.press("Backspace");
+  await expect(nights).toHaveValue("");
+  await submit("New Reservation");
+  await expect(w.getByText("Enter Nights")).toBeVisible();
+  await nights.pressSequentially("3");
+  await expect(nights).toHaveValue("3");
+  await expect(w.getByLabel("Check-Out Date:")).toHaveValue(day(23));
+  await w.getByLabel("Room No:").selectOption("102");
+  await w.getByLabel(/^Per day avg Rate/).fill("");
+  await submit("New Reservation");
+  await expect(w.getByText("Enter a rate")).toBeVisible();
+  await w.getByLabel(/^Per day avg Rate/).fill("40");
+  await submit("New Reservation");
+  await said("Reservation created");
+
+  // another guest has the same room just after, so a longer stay loses it
+  await page.keyboard.press("Escape");
+  await button("Create Reservation").click();
+  await fill("New Reservation", { "Name:": "Next Guest", "Check-In Date:": day(23) });
+  await expect(win("New Reservation").getByLabel("Room No:").locator("option", { hasText: "102" })).toHaveCount(1);
+  await win("New Reservation").getByLabel("Room No:").selectOption("102");
+  await submit("New Reservation");
+  await win("Booking").getByRole("button", { name: "Edit", exact: true }).click();
+  await win("Edit booking").getByLabel("Check-In Date:").fill(day(22));
+  await expect(win("Edit booking").getByText("Room 102 is not free for these dates")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  // an address that somebody changed by hand opens the page as usual
+  for (const url of ["/reservation?by=toString", "/analytics/trends?by=constructor", "/guests?q=%00", "/logs?folio=%00"]) expect((await page.goto(HOTEL + url))!.status(), url).toBe(200);
+});
+
 test("files: upload bookings, then Excel, PDF and Download", async () => {
   await page.goto(HOTEL + "/reservation");
   const csv = (room: string) => ({ name: "bookings.csv", mimeType: "text/csv", buffer: Buffer.from(`Customer Name,CheckIn,CheckOut,Category,Room No.,Rate\n"Bekele, Dawit",${today},${day(1)},Single Room,101,\nLiya Worku,${today},${day(2)},Double Room,${room},60\n`) });

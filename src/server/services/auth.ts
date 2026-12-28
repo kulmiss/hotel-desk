@@ -14,27 +14,34 @@ type LoginRow = {
   hotelId: string | null; hotelStatus: string | null;
 };
 
-const failed = (username: string) => db().begin(async (tx) => {
-  await tx`insert into login_failures (username) values (${username})`;
-  await tx`delete from login_failures where at < now() - interval '1 day'`;
-});
+/**
+ * Checks a password, at most 10 wrong ones in 15 minutes. The attempt is counted before the slow
+ * check starts, so many attempts at the same moment cannot get past the limit.
+ */
+async function checkPassword(username: string, password: string, stored: string) {
+  await db()`delete from login_failures where at < now() - interval '1 day'`;
+  const [{ id }] = await db()<{ id: string }[]>`insert into login_failures (username) values (${username}) returning id`;
+  const forget = () => db()`delete from login_failures where id = ${id}`;
+  const [{ n }] = await db()<{ n: number }[]>`
+    select count(*)::int as n from login_failures where username = ${username} and at > now() - interval '15 minutes'`;
+  if (n > MAX_FAILURES) {
+    await forget();
+    throw new UserError("Too many wrong passwords. Try again in 15 minutes");
+  }
+  const right = await verifyPassword(password.slice(0, 200), stored);
+  if (right) await forget();
+  return right;
+}
 
 /** Checks the username and password, and starts a session. */
 export async function signIn(usernameInput: string, password: string, remember: boolean) {
   const username = usernameInput.trim().toLowerCase().slice(0, 60);
-  const [{ n }] = await db()<{ n: number }[]>`
-    select count(*)::int as n from login_failures where username = ${username} and at > now() - interval '15 minutes'`;
-  if (n >= MAX_FAILURES) throw new UserError("Too many wrong passwords. Try again in 15 minutes");
-
   const [u] = await db()<LoginRow[]>`
     select u.id, u.username, u.password_hash, u.status, u.is_superadmin, u.hotel_id, h.status as hotel_status
     from users u left join hotels h on h.id = u.hotel_id where u.username = ${username}`;
   // an unknown username takes as long as a wrong password, so nobody can find out which names exist
-  const right = await verifyPassword(password.slice(0, 200), u?.passwordHash ?? (await (dummyHash ??= hashPassword("-"))));
-  if (!u || !right) {
-    await failed(username);
-    throw new UserError("Wrong username or password");
-  }
+  const right = await checkPassword(username, password, u?.passwordHash ?? (await (dummyHash ??= hashPassword(randomBytes(16).toString("hex")))));
+  if (!u || !right) throw new UserError("Wrong username or password");
   if (u.status !== "Active") throw new UserError("This username is disabled");
   if (!u.isSuperadmin && u.hotelStatus !== "Active") throw new UserError("This hotel is suspended");
 
@@ -78,13 +85,7 @@ export async function signOut(token: string) {
 export async function changePassword(userId: string, token: string, current: string, next: string) {
   const [u] = await db()<{ username: string; passwordHash: string; hotelId: string | null }[]>`
     select username, password_hash, hotel_id from users where id = ${userId}`;
-  const [{ n }] = await db()<{ n: number }[]>`
-    select count(*)::int as n from login_failures where username = ${u.username} and at > now() - interval '15 minutes'`;
-  if (n >= MAX_FAILURES) throw new UserError("Too many wrong passwords. Try again in 15 minutes");
-  if (!(await verifyPassword(current.slice(0, 200), u.passwordHash))) {
-    await failed(u.username);
-    throw new UserError("The Current Password is wrong");
-  }
+  if (!(await checkPassword(u.username, current, u.passwordHash))) throw new UserError("The Current Password is wrong");
   const problem = passwordProblem(next);
   if (problem) throw new UserError(problem);
   const passwordHash = await hashPassword(next);

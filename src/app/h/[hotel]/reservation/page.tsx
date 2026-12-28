@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Reservation" };
 
 export default async function ReservationPage({ params, searchParams }: PageProps<"/h/[hotel]/reservation">) {
   const ctx = await requireHotel((await params).hotel, "Reservation"), q = await searchParams, now = today(ctx);
-  const from = isDay(q.from) ? q.from : addDays(now, -6), to = isDay(q.to) ? q.to : now, by = (String(q.by) in FILTERS ? q.by : "Booking Date") as DateFilter, cancelled = q.cancelled === "1";
+  const from = isDay(q.from) ? q.from : addDays(now, -6), to = isDay(q.to) ? q.to : now, by = (Object.hasOwn(FILTERS, String(q.by)) ? q.by : "Booking Date") as DateFilter, cancelled = q.cancelled === "1";
   const rows = [...(await listBookings(ctx, { from, to, by, cancelled }))];
   return (
     <>

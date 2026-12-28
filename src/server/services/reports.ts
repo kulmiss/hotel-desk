@@ -29,20 +29,22 @@ export const report = (ctx: HotelContext, i: { kind: ReportKind; from: string; t
   }
   if (kind === "Room Status Report") {
     const now = today(ctx), types = await roomTypes(tx), maintenance = await maintenanceBetween(tx, from, from);
-    const bookings = await tx<Booking[]>`select * from booking_rows where status in ('Assigned', 'Checked in') and check_in <= ${from}
+    const bookings = await tx<Booking[]>`select * from booking_rows where status in ('Assigned', 'Checked in', 'Checked out') and check_in <= ${from}
       and (check_out > ${from} or status = 'Checked in')`;
     const rows = types.flatMap((t) => t.rooms.map((r) => {
       const b = stayOn(bookings, r.id, from, now), look = b?.status === "Checked in" ? lookOf(b, from) : maintenanceOn(maintenance, r.id, from) ? "Maintenance" : b ? b.status : "Available";
       return { id: r.id, roomNo: r.number, roomType: t.name, status: look, guestName: b?.guestName ?? "" };
     }));
-    return { shape: "rooms", rows: rows.filter((r) => has(r.guestName) && (i.status === "All" || r.status === i.status)) };
+    return { shape: "rooms", rows: rows.filter((r) => has(r.guestName) && (i.status === "All" || r.status === i.status || (i.status === "Checked in" && ["Checking out", "Complimentary"].includes(r.status)))) };
   }
   const real = tx`status not in ('Cancelled', 'No Show')`, touches = tx`check_in <= ${to} and check_out >= ${from}`;
+  // a guest who is late to leave is in the hotel until today
+  const late = today(ctx) >= from ? tx`status = 'Checked in' and check_in <= ${to}` : tx`false`;
   const where = {
     "Arrival Report": tx`check_in between ${from} and ${to} and ${real}`,
     "Departure Report": tx`check_out between ${from} and ${to} and ${real}`,
-    "Night Audit Report": tx`status in ('Checked in', 'Checked out') and check_in <= ${to} and check_out > ${from}`,
-    "Police Enquiry Report": tx`status in ('Checked in', 'Checked out') and ${touches}`,
+    "Night Audit Report": tx`((status in ('Checked in', 'Checked out') and check_in <= ${to} and check_out > ${from}) or (${late}))`,
+    "Police Enquiry Report": tx`((status in ('Checked in', 'Checked out') and ${touches}) or (${late}))`,
     "Complimentary Rooms": tx`complimentary and ${real} and ${touches}`,
     "No Show Report": tx`status = 'No Show' and ${touches}`,
   }[kind];

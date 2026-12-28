@@ -58,7 +58,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     return { ...guestValues(), checkIn, checkOut: addDays(checkIn, 1), roomTypeId: type.id, roomId: preset?.roomId ?? "", mealPlan: "CP", pax: "1", segment: "Walk-in", billTo: "", paymentMode: "Pay at Hotel", rate: preset?.complimentary ? "0" : String(type.rate), specialRequest: "" };
   });
   const [extra, setExtra] = useState(d?.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) ?? []);
-  const [free, setFree] = useState<{ id: string; number: number }[]>([]), [known, setKnown] = useState<Guest[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [free, setFree] = useState<{ id: string; number: number }[] | null>(null), [badNights, setBadNights] = useState<string | null>(null), [known, setKnown] = useState<Guest[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const here = b?.status === "Checked in", gone = b?.status === "Checked out", locked = here || gone;
   const from = String(v.checkIn), to = String(v.checkOut), typeId = String(v.roomTypeId), datesOk = isDay(from) && isDay(to) && from < to, nights = datesOk ? daysBetween(from, to) : 0;
 
@@ -82,6 +82,9 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
 
   const set = (key: string, value: string | boolean) => {
     setError("");
+    // Nights can be emptied while another number is typed
+    if (key === "nights") setBadNights(+value > 0 ? null : String(value));
+    if (key === "checkIn" || key === "checkOut") setBadNights(null);
     setV((o) => {
       const n = { ...o, [key]: value };
       if (key === "roomTypeId") {
@@ -98,6 +101,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (badNights !== null) return setError("Enter Nights");
     if (!name) return setError("Name is required");
     const input = { ...v, extraGuests: extra, complimentary: b?.complimentary ?? !!preset?.complimentary, guest: pickGuest(v) } as unknown as Parameters<typeof createBookingAction>[1];
     setBusy(true);
@@ -119,7 +123,10 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     if (r.ok) h.changed();
   };
   const current = h.types.flatMap((t) => t.rooms).find((r) => r.id === b?.roomId) ?? (b?.roomId ? { id: b.roomId, number: b.roomNo! } : undefined);
-  const rooms = locked && current ? [current] : free, currency = h.hotel.currency;
+  const everyRoom = h.types.flatMap((t) => t.rooms.map((r) => ({ ...r, typeId: t.id }))), chosen = everyRoom.find((r) => r.id === v.roomId);
+  // the room this window started with, when it is taken on the new dates
+  const lost = !locked && datesOk && free && !v.roomId ? everyRoom.find((r) => r.id === (b?.roomId ?? preset?.roomId) && r.typeId === typeId && !free.some((x) => x.id === r.id)) : undefined;
+  const rooms = locked && current ? [current] : free ?? (chosen ? [chosen] : []), currency = h.hotel.currency;
   const total = round2((+v.rate || 0) * (gone ? b!.nights : nights) + (b ? b.services - b.discount : 0));
   const stay: FieldDef[] = [
     { key: "checkIn", label: "Check-In Date:", kind: "date", disabled: locked }, { key: "checkOut", label: "Check-Out Date:", kind: "date", disabled: gone }, { key: "nights", label: "Nights:", kind: "number", disabled: gone },
@@ -136,8 +143,9 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   return (
     <form className="stack" onSubmit={submit} noValidate style={{ gap: 18 }}>
       <div style={{ textAlign: "end" }}>Total Amount : <strong>{money(total)}</strong></div>
-      <Fields defs={stay} values={{ ...v, nights: String(gone ? b!.nights : nights || ""), by: b?.bookedBy ?? h.username, channel: "PMS" }} set={set} width={122} />
-      {!locked && datesOk && !free.length && <p className="note mut">No room of this type is free for these dates. You can save without a Room No and choose it later.</p>}
+      <Fields defs={stay} values={{ ...v, nights: badNights ?? String(gone ? b!.nights : nights || ""), by: b?.bookedBy ?? h.username, channel: "PMS" }} set={set} width={122} />
+      {lost && free!.length > 0 && <p className="note err" role="status">Room {lost.number} is not free for these dates. Choose another Room No, or save without one.</p>}
+      {!locked && datesOk && free && !free.length && <p className="note mut">No room of this type is free for these dates. You can save without a Room No and choose it later.</p>}
       <div className="row between" style={{ padding: "6px 9px", background: "#d9d9d9", boxShadow: "0 1px 4px rgba(0,0,0,.35)" }}>
         <h2 className="h1" style={{ fontSize: 19 }}>Guest Details</h2>
         <div className="row">

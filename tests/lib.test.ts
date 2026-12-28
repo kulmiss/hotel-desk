@@ -67,6 +67,13 @@ it("counts rooms: a late guest still has the room", () => {
   expect(count("2027-01-05", "2027-01-04")).toMatchObject({ occupied: 0, available: 2 });
 });
 
+it("counts rooms: a past day still shows the guest who left", () => {
+  const b = { roomId: "a", status: "Checked out", checkIn: "2027-01-01", checkOut: "2027-01-03", complimentary: false, pax: 2 } as const;
+  const count = (day: string) => countRooms(["a", "b"], [b], [], day, "2027-01-03");
+  expect(count("2027-01-02")).toMatchObject({ occupied: 1, available: 1, guests: 2 });
+  expect(count("2027-01-03")).toMatchObject({ occupied: 0, available: 2 });
+});
+
 describe("duplicates", () => {
   const g = (id: string, name: string, phone = "", idNumber = "") => ({ id, name, phone, idNumber });
   it("merges the same name and phone, whatever the phone format", () => {
