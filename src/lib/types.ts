@@ -1,3 +1,5 @@
+import { daysBetween } from "./dates";
+
 export type BookingStatus = "Unassigned" | "Assigned" | "Checked in" | "Checked out" | "Cancelled" | "No Show";
 
 /** One row of the booking_rows view. */
@@ -30,6 +32,9 @@ export type LogRow = {
 export type BookingDetail = {
   booking: Booking; guest: Guest & { hasPhoto: boolean }; services: Service[]; payments: Payment[]; extraGuests: { id: string; name: string; idNumber: string }[];
 };
+
+/** Nights after the Check-Out Date that a guest is still in the room. They are already in "nights" and on the bill. */
+export const lateNights = (b: Pick<Booking, "status" | "checkOut">, today: string) => (b.status === "Checked in" ? Math.max(0, daysBetween(b.checkOut, today)) : 0);
 
 /** A booking as the calendar shows it. */
 export type Look = BookingStatus | "Checking out" | "Complimentary" | "Maintenance" | "Available";
