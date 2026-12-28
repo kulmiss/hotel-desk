@@ -1,17 +1,14 @@
 import { defineConfig } from 'vitepress'
 import { fillProduct, product } from './product.mjs'
 
-// The path the site is served from. Set DOCS_BASE to an empty value for a domain root.
-const base = `${process.env.DOCS_BASE ?? '/hotel-desk'}/`.replace(/\/+$/, '/')
-
 export default defineConfig({
   title: `${product.name} Docs`,
   description: `Developer documentation for ${product.name}, a hotel management system.`,
   lang: 'en',
-  base,
-  cleanUrls: true,
+  base: product.base,
   lastUpdated: true,
   srcExclude: ['README.md'],
+  ignoreDeadLinks: 'localhostLinks',
 
   vite: {
     plugins: [
@@ -28,30 +25,49 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/introduction', activeMatch: '/guide/' },
+      { text: 'Architecture', link: '/architecture/overview', activeMatch: '/architecture/' },
       { text: 'Concepts', link: '/concepts/hotels', activeMatch: '/concepts/' },
-      { text: 'Contributing', link: '/contributing/documentation', activeMatch: '/contributing/' },
+      { text: 'Development', link: '/development/make-a-change', activeMatch: '/development/' },
     ],
     sidebar: [
       {
         text: 'Guide',
         items: [
           { text: 'Introduction', link: '/guide/introduction' },
+          { text: 'Run with Docker', link: '/guide/docker' },
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Build status', link: '/guide/status' },
+        ],
+      },
+      {
+        text: 'Architecture',
+        items: [
+          { text: 'Overview', link: '/architecture/overview' },
+          { text: 'Database', link: '/architecture/database' },
+          { text: 'Sign-in and security', link: '/architecture/security' },
         ],
       },
       {
         text: 'Concepts',
         items: [
           { text: 'Hotels and currency', link: '/concepts/hotels' },
-          { text: 'Roles and usernames', link: '/concepts/access' },
+          { text: 'Roles and permissions', link: '/concepts/access' },
+          { text: 'Bookings and money', link: '/concepts/bookings' },
         ],
       },
       {
-        text: 'Contributing',
+        text: 'Development',
         items: [
-          { text: 'Edit this site', link: '/contributing/documentation' },
+          { text: 'Make a change', link: '/development/make-a-change' },
+          { text: 'Run the tests', link: '/development/tests' },
           { text: 'Secrets and data', link: '/contributing/secrets' },
+        ],
+      },
+      {
+        text: 'This site',
+        items: [
+          { text: 'Edit the documentation', link: '/contributing/documentation' },
+          { text: 'Host it yourself', link: '/contributing/hosting' },
         ],
       },
     ],

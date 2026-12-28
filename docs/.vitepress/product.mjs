@@ -3,6 +3,8 @@
 export const product = {
   name: 'Hotel Desk',
   repo: 'https://github.com/kulmiss/hotel-desk',
+  // The path the site is served from: '/' for its own domain, '/docs/' for a folder.
+  base: '/',
 }
 
 export const fillProduct = (text) => text.replaceAll('%PRODUCT%', product.name)

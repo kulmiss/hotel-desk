@@ -2,10 +2,6 @@
 
 %PRODUCT% is a web app for running hotels. One installation serves many hotels, and each hotel sees only its own data.
 
-::: warning Early days
-The app is being built now. These docs describe only what has been built or agreed, and say which is which. Check [Build status](./status) first.
-:::
-
 ## Who uses it
 
 - **The superadmin** runs the whole system: adds hotels, sets their currency, and creates roles and usernames.
@@ -29,4 +25,12 @@ It also needs an internet connection at all times, and the interface is in Engli
 
 ## Technology
 
-The app is planned as a [Next.js](https://nextjs.org/docs) project in [TypeScript](https://www.typescriptlang.org/docs/), with a [PostgreSQL](https://www.postgresql.org/docs/) database.
+| Part | Used for |
+| --- | --- |
+| [Next.js](https://nextjs.org/docs) 16 with [React](https://react.dev/) 19 | Pages and server actions |
+| [TypeScript](https://www.typescriptlang.org/docs/) | All app code |
+| [PostgreSQL](https://www.postgresql.org/docs/) 15 or newer | Data, and keeping hotels apart |
+| [postgres](https://github.com/porsager/postgres) | Writing SQL directly, with no ORM |
+| [Zod](https://zod.dev/) | Checking everything the browser sends |
+
+Next: [run it with Docker](./docker), or [set it up for changing the code](./getting-started).

@@ -1,15 +1,13 @@
 # Build status
 
-The app is built in phases. A phase is marked **Built** here only when its code is in the main branch.
-
-| Phase | What it adds | Status |
+| Part | What it covers | Status |
 | --- | --- | --- |
-| Plan and design | Screens and rules | Done |
-| Foundation | Database, logins, roles, superadmin area, activity log | In progress |
-| Rooms and guests | Room types, rooms, guest profiles | Coming |
-| Bookings | Calendar, check-in and check-out | Coming |
-| Money | Payments, invoices and expenses | Coming |
-| Insight | Dashboard, reports and analytics | Coming |
-| Going live | Full testing and hosting | Coming |
+| Foundation | Database, sign-in, roles, superadmin area, activity log | Built |
+| Rooms and guests | Room types, rooms, out of order, guest profiles and photo IDs | Built |
+| Bookings | Stay View, Rooms View, reservations, check-in and check-out | Built |
+| Money | Payments, deposits, services, discounts, invoices and expenses | Built |
+| Insight | Dashboard, reports and analytics | Built |
+| Automatic tests | Rules, database and browser tests | Built |
+| Going live | Hosting, backups and a final check | Coming |
 
-Documentation for each part is added when that part is built.
+**Built** means the code is in the project and has been run. The system is not ready for a real hotel until **Going live** is done.
