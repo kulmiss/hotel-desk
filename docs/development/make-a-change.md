@@ -55,9 +55,12 @@ const result = await setVipAction(hotel.slug, { id, vip: true });
 ```sh
 npm run lint
 npm run typecheck
+npm test
 npm run build
+npm run test:e2e
 ```
 
+- Add a test for a new rule. See [Run the tests](./tests).
 - Try it as a role that should **not** be allowed, not only as Hotel Admin.
 - Try it in two hotels, and check that nothing crosses over.
 - Update these docs in the same pull request.

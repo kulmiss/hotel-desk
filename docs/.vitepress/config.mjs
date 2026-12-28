@@ -58,6 +58,7 @@ export default defineConfig({
         text: 'Development',
         items: [
           { text: 'Make a change', link: '/development/make-a-change' },
+          { text: 'Run the tests', link: '/development/tests' },
           { text: 'Secrets and data', link: '/contributing/secrets' },
         ],
       },

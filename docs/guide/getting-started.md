@@ -40,6 +40,7 @@ Then edit `.env`:
 | `DATABASE_URL` | `postgres://hotel_desk:your-password@localhost:5432/hotel_desk` |
 | `SUPERADMIN_USERNAME` | The first login. `superadmin` unless you change it |
 | `SUPERADMIN_PASSWORD` | Its password, at least 8 characters |
+| `TEST_DATABASE_URL` | Only for [the tests](../development/tests). You can leave it for now |
 | `DATABASE_POOL_SIZE` | Optional. The most database connections to open, 10 by default |
 
 Git ignores `.env`. Never commit it.
@@ -81,6 +82,7 @@ Open <http://localhost:3000> and sign in. The superadmin starts at **Hotels**. H
 | `npm run build`, then `npm start` | Builds and runs the app as it would run for real |
 | `npm run typecheck` | Checks the types |
 | `npm run lint` | Checks the code style and common mistakes |
+| `npm test`, `npm run test:e2e` | [Run the tests](../development/tests) |
 | `npm run db:migrate` | Applies database changes that this database has not had yet |
 | `npm run create-superadmin` | Creates the superadmin, or gives it a new password |
 | `npm run db:seed-demo` | Adds sample hotels to an empty database |

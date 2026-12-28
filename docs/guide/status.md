@@ -7,7 +7,7 @@
 | Bookings | Stay View, Rooms View, reservations, check-in and check-out | Built |
 | Money | Payments, deposits, services, discounts, invoices and expenses | Built |
 | Insight | Dashboard, reports and analytics | Built |
-| Automatic tests | Rules, database and browser tests | In progress |
+| Automatic tests | Rules, database and browser tests | Built |
 | Going live | Hosting, backups and a final check | Coming |
 
-**Built** means the code is in the project and runs. Until the automatic tests are in, treat it as not yet ready for a real hotel.
+**Built** means the code is in the project and has been run. The system is not ready for a real hotel until **Going live** is done.
