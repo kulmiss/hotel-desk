@@ -1,6 +1,6 @@
 # Secrets and data
 
-The repository and this site are public. Anyone can read them, including old versions.
+The repository is public. Anyone can read it, including old versions.
 
 ## Never commit
 

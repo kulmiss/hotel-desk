@@ -26,8 +26,8 @@ The name may change, so it is stored once, in `docs/.vitepress/product.mjs`. In 
 
 - Describe what is in the main branch. Mark anything else as coming.
 - Test every command before you add it.
-- Follow [Secrets and data](./secrets): this site is public.
+- Follow [Secrets and data](./secrets).
 
 ## Publishing
 
-Every pull request that changes `docs` is test-built. When it is merged into the main branch, GitHub Actions publishes the site to GitHub Pages. The workflow is `.github/workflows/docs.yml`.
+The site is not published. Every pull request that changes `docs` is test-built by `.github/workflows/docs.yml`, and you can read the site on your own computer with `npm run dev`.
