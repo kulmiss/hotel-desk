@@ -7,13 +7,13 @@ hero:
   tagline: How to run, understand and change the hotel management system.
   actions:
     - theme: brand
-      text: Get started
-      link: /guide/getting-started
+      text: Run it with Docker
+      link: /guide/docker
     - theme: alt
       text: See what is built
       link: /guide/status
 features:
-  - title: Get started
+  - title: Set up for development
     details: Install the app and run it on your computer.
     link: /guide/getting-started
   - title: Understand the code

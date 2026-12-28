@@ -1,6 +1,10 @@
 # Getting started
 
-This takes you from nothing to a running app with sample hotels.
+This sets up the app for changing the code, with sample hotels to try.
+
+::: tip Only want to run it?
+[Run with Docker](./docker) is easier. It also covers Windows with WSL Ubuntu.
+:::
 
 ## What you need
 

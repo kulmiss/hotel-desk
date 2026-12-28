@@ -33,4 +33,4 @@ It also needs an internet connection at all times, and the interface is in Engli
 | [postgres](https://github.com/porsager/postgres) | Writing SQL directly, with no ORM |
 | [Zod](https://zod.dev/) | Checking everything the browser sends |
 
-Next: [run it on your computer](./getting-started).
+Next: [run it with Docker](./docker), or [set it up for changing the code](./getting-started).
