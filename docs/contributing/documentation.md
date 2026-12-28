@@ -1,4 +1,4 @@
-# Edit this site
+# Edit the documentation
 
 This site is built with [VitePress](https://vitepress.dev/) from the Markdown files in the `docs` folder. It has its own dependencies, so it never affects the app.
 
@@ -16,7 +16,7 @@ npm run dev
 
 1. Create a Markdown file in the right folder, such as `docs/guide/my-page.md`.
 2. Add it to `sidebar` in `docs/.vitepress/config.mjs`.
-3. Run `npm run build`. It fails if a link between pages is broken.
+3. In the `docs` folder, run `npm run build`. It fails if a link between pages is broken.
 
 ## The product name
 
@@ -30,4 +30,4 @@ The name may change, so it is stored once, in `docs/.vitepress/product.mjs`. In 
 
 ## Publishing
 
-The site is not published. Every pull request that changes `docs` is test-built by `.github/workflows/docs.yml`, and you can read the site on your own computer with `npm run dev`.
+Nothing is published automatically. Every pull request that changes `docs` is test-built by `.github/workflows/docs.yml`. To put the site online, see [Host it yourself](./hosting).

@@ -1,17 +1,14 @@
 import { defineConfig } from 'vitepress'
 import { fillProduct, product } from './product.mjs'
 
-// The path the site is served from. Set DOCS_BASE to an empty value for a domain root.
-const base = `${process.env.DOCS_BASE ?? '/hotel-desk'}/`.replace(/\/+$/, '/')
-
 export default defineConfig({
   title: `${product.name} Docs`,
   description: `Developer documentation for ${product.name}, a hotel management system.`,
   lang: 'en',
-  base,
-  cleanUrls: true,
+  base: product.base,
   lastUpdated: true,
   srcExclude: ['README.md'],
+  ignoreDeadLinks: 'localhostLinks',
 
   vite: {
     plugins: [
@@ -28,8 +25,9 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/introduction', activeMatch: '/guide/' },
+      { text: 'Architecture', link: '/architecture/overview', activeMatch: '/architecture/' },
       { text: 'Concepts', link: '/concepts/hotels', activeMatch: '/concepts/' },
-      { text: 'Contributing', link: '/contributing/documentation', activeMatch: '/contributing/' },
+      { text: 'Development', link: '/development/make-a-change', activeMatch: '/development/' },
     ],
     sidebar: [
       {
@@ -41,17 +39,33 @@ export default defineConfig({
         ],
       },
       {
-        text: 'Concepts',
+        text: 'Architecture',
         items: [
-          { text: 'Hotels and currency', link: '/concepts/hotels' },
-          { text: 'Roles and usernames', link: '/concepts/access' },
+          { text: 'Overview', link: '/architecture/overview' },
+          { text: 'Database', link: '/architecture/database' },
+          { text: 'Sign-in and security', link: '/architecture/security' },
         ],
       },
       {
-        text: 'Contributing',
+        text: 'Concepts',
         items: [
-          { text: 'Edit this site', link: '/contributing/documentation' },
+          { text: 'Hotels and currency', link: '/concepts/hotels' },
+          { text: 'Roles and permissions', link: '/concepts/access' },
+          { text: 'Bookings and money', link: '/concepts/bookings' },
+        ],
+      },
+      {
+        text: 'Development',
+        items: [
+          { text: 'Make a change', link: '/development/make-a-change' },
           { text: 'Secrets and data', link: '/contributing/secrets' },
+        ],
+      },
+      {
+        text: 'This site',
+        items: [
+          { text: 'Edit the documentation', link: '/contributing/documentation' },
+          { text: 'Host it yourself', link: '/contributing/hosting' },
         ],
       },
     ],

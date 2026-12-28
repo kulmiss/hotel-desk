@@ -8,4 +8,4 @@ npm run dev     # preview while editing
 npm run build   # production build, fails on broken links
 ```
 
-See `contributing/documentation.md` for how to add pages and change the product name.
+See `contributing/documentation.md` for how to add pages, and `contributing/hosting.md` for how to host the site.
