@@ -246,7 +246,8 @@ export async function closeBooking(ctx: HotelContext, id: string, status: "Cance
 /** Free rooms a booking can move to. */
 export const exchangeOptions = (ctx: HotelContext, id: string) => inHotel(ctx, async (tx) => {
   const b = await getBooking(tx, id);
-  return freeRooms(tx, b.checkIn, stayEnd(b, today(ctx)), { skipBooking: id });
+  const free = await freeRooms(tx, b.checkIn, stayEnd(b, today(ctx)), { skipBooking: id });
+  return free.filter((r) => r.id !== b.roomId);
 });
 /** A guest who is late to leave needs the new room for tonight too. */
 const stayEnd = (b: Booking, now: string) => (b.status === "Checked in" && b.checkOut <= now ? addDays(now, 1) : b.checkOut);
