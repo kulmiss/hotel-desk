@@ -43,3 +43,18 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start it the way README.md says
+        run: |
+          printf 'DB_PASSWORD=%s\nSUPERADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 6)" > .env
+          docker compose up -d --build --wait
+          curl -fsS http://localhost:3000/login | grep -q "Sign In"
+          docker compose run --rm -e NODE_ENV=development app npm run db:seed-demo
+          docker compose restart app
+          docker compose up -d --wait
+      - if: failure()
+        run: docker compose logs

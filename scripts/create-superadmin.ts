@@ -1,8 +1,13 @@
 // Creates the superadmin, or sets a new password if the username exists.
+// With --only-new it does nothing when there already is a superadmin.
 // SUPERADMIN_USERNAME and SUPERADMIN_PASSWORD come from the environment, never from the code.
 import { db } from "../src/server/db";
 import { hashPassword, passwordProblem } from "../src/server/password";
 
+if (process.argv.includes("--only-new") && (await db()`select 1 from users where is_superadmin limit 1`).length) {
+  console.log("There already is a superadmin");
+  process.exit(0);
+}
 const username = (process.env.SUPERADMIN_USERNAME ?? "superadmin").trim().toLowerCase();
 const password = process.env.SUPERADMIN_PASSWORD ?? "";
 const problem = passwordProblem(password);

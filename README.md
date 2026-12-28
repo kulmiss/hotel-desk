@@ -8,7 +8,34 @@ One installation serves many hotels, and each hotel sees only its own data.
 
 Built with Next.js, TypeScript and PostgreSQL (15 or newer).
 
-## Run it on your computer
+## Run it with Docker
+
+This starts the app and its database together. It works in Ubuntu on WSL too. You need Docker and Git.
+
+```bash
+git clone https://github.com/kulmiss/hotel-desk.git
+cd hotel-desk
+# makes two random passwords, only on this computer
+printf 'DB_PASSWORD=%s\nSUPERADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 6)" > .env
+docker compose up -d --build --wait
+grep SUPERADMIN_PASSWORD .env
+```
+
+Open http://localhost:3000 and sign in as `superadmin` with the password from the last line. Then choose your own with
+Change Password, in the account menu at the top right. `SUPERADMIN_PASSWORD` is only used the first time. Do not make a
+new `.env` later: the database keeps the first `DB_PASSWORD`.
+
+| Command | What it does |
+| --- | --- |
+| `docker compose run --rm -e NODE_ENV=development app npm run db:seed-demo` | Optional: adds made-up hotels and prints their usernames and password. Only in an empty system |
+| `docker compose stop`, `docker compose start` | Stops and starts it. Your data stays |
+| `git pull && docker compose up -d --build --wait` | Updates to the newest version |
+| `docker compose logs app` | Shows what went wrong |
+| `docker compose down -v` | Removes the system **and deletes all its data** |
+
+If port 3000 is taken, add a line `PORT=3001` to `.env`.
+
+## Run it without Docker
 
 You need Node.js 22 or newer and PostgreSQL.
 
