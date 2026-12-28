@@ -39,4 +39,4 @@ export async function refused(work: Promise<unknown>, message: string | RegExp) 
   expect(e).toBeInstanceOf(UserError);
   expect((e as Error).message).toMatch(message);
 }
-export const cash = (amount: number) => ({ type: "Cash", amount, details: "", comments: "" });
+export const cash = (amount: number) => ({ type: "Cash" as const, amount, details: "", comments: "" });
