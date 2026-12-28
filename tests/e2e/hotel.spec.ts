@@ -1,0 +1,261 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import { addDays, dayIn } from "../../src/lib/dates";
+
+// One story, told in order: the superadmin opens a hotel, and the hotel runs its first day.
+test.describe.configure({ mode: "serial" });
+const PASSWORD = process.env.E2E_PASSWORD!, HOTEL = "/h/lake-hotel";
+const today = dayIn("Africa/Addis_Ababa"), day = (n: number) => addDays(today, n);
+
+let page: Page;
+const problems: string[] = [];
+const watch = (p: Page) => {
+  p.on("pageerror", (e) => problems.push(`${p.url()}: ${e.message}`));
+  p.on("console", (m) => m.type() === "error" && problems.push(`${p.url()}: ${m.text()}`));
+};
+test.beforeAll(async ({ browser }) => { page = await browser.newPage(); watch(page); });
+test.afterEach(() => { expect(problems.splice(0)).toEqual([]); });
+
+const signIn = async (p: Page, username: string) => {
+  await p.goto("/login");
+  await p.getByLabel("Username").fill(username);
+  await p.getByLabel("Password").fill(PASSWORD);
+  await p.getByRole("button", { name: "Sign In" }).click();
+  await p.waitForURL((u) => u.pathname !== "/login");
+};
+const signOut = async (p: Page) => {
+  await p.getByRole("button", { name: "Account" }).click();
+  await p.getByRole("button", { name: "Signout" }).click();
+  await p.waitForURL("**/login");
+};
+const win = (name: string) => page.getByRole("dialog", { name, exact: true }).last();
+const button = (name: string) => page.getByRole("button", { name, exact: true });
+const said = (text: string | RegExp) => expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+const fill = async (w: string, values: Record<string, string>) => { for (const [k, v] of Object.entries(values)) await win(w).getByLabel(k, { exact: true }).fill(v); };
+const submit = (w: string, name = "Submit") => win(w).getByRole("button", { name, exact: true }).click();
+const row = (text: string) => page.getByRole("row").filter({ hasText: text });
+
+test("a wrong password is refused", async () => {
+  await page.goto(HOTEL + "/dashboard");
+  await expect(page).toHaveURL(/login/);
+  await page.getByLabel("Username").fill("superadmin");
+  await page.getByLabel("Password").fill("not-the-password");
+  await button("Sign In").click();
+  await expect(page.getByText("Wrong username or password")).toBeVisible();
+});
+
+test("the superadmin adds a hotel, a role and a username", async () => {
+  await signIn(page, "superadmin");
+  await expect(page).toHaveURL(/admin\/hotels/);
+  await button("Add Hotel").click();
+  await fill("Add Hotel", { "Hotel Name": "Lake Hotel", City: "Hawassa", "Hotel Admin Name": "Hana Alemu", Password: PASSWORD });
+  await expect(win("Add Hotel").getByLabel("Hotel ID")).toHaveValue("lake-hotel");
+  await expect(win("Add Hotel").getByLabel("Username")).toHaveValue("hana.lake");
+  await win("Add Hotel").getByLabel("Currency").selectOption("USD");
+  await submit("Add Hotel");
+  await said("Lake Hotel is added. hana.lake can sign in now");
+  await expect(row("lake-hotel")).toContainText("USD");
+
+  await page.getByRole("link", { name: "Roles" }).click();
+  await button("Add Role").click();
+  await win("Role").getByLabel("Role", { exact: true }).fill("Night Desk");
+  await win("Role").getByLabel("Reservation: Edit").check();
+  // View comes with it
+  await expect(win("Role").getByLabel("Reservation: View")).toBeChecked();
+  await submit("Role");
+  await said("Night Desk: saved for every hotel");
+
+  await page.getByRole("link", { name: "Usernames" }).click();
+  await button("Add Username").click();
+  await fill("Add Username", { Name: "Abel Kebede", Password: PASSWORD });
+  await win("Add Username").getByLabel("Role").selectOption("Night Desk");
+  await submit("Add Username");
+  await said("abel.lake can sign in now");
+  await expect(row("abel.lake")).toContainText("Night Desk");
+  await page.getByRole("link", { name: "Logs" }).click();
+  await expect(row("Add Hotel")).toBeVisible();
+  await signOut(page);
+});
+
+test("the hotel admin adds rooms, and only looks at staff", async () => {
+  await signIn(page, "hana.lake");
+  await expect(page).toHaveURL(HOTEL + "/dashboard");
+  await page.getByRole("link", { name: "Room Types" }).click();
+  for (const [name, rate, rooms] of [["Single Room", "40", "101-104"], ["Double Room", "55.5", "201, 202"]]) {
+    await button("Add Room Type").click();
+    const w = page.getByRole("dialog").last();
+    await w.getByLabel(/^Room Type/).fill(name);
+    await w.getByLabel(/^Rate/).fill(rate);
+    await w.getByLabel("Room No.").fill(rooms);
+    await w.getByRole("button", { name: "Submit" }).click();
+    await said(`${name}: saved`);
+  }
+  await page.getByRole("link", { name: "Staff" }).click();
+  await expect(row("abel.lake")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Add|Edit|Delete|Disable|Reset Password)/ })).toHaveCount(0);
+  await page.goto("/admin/usernames");
+  await expect(page).toHaveURL(HOTEL + "/dashboard");
+});
+
+test("a guest arrives, buys something, pays and leaves", async () => {
+  await page.getByRole("link", { name: "Stay View" }).click();
+  await page.getByRole("button", { name: new RegExp(`^New Reservation, room 101`) }).first().click();
+  const w = win("New Reservation");
+  await expect(w.getByLabel("Room No:")).toHaveValue(/.+/);
+  await w.getByLabel("Nights:").fill("2");
+  await fill("New Reservation", { "Name:": "Sara Tesfaye", "Phone:": "0900555301" });
+  await expect(w.getByText("80.00")).toBeVisible();
+  await submit("New Reservation");
+  await said("Reservation created");
+  await win("Booking").getByRole("button", { name: "Check in" }).click();
+  await said("Sara Tesfaye is checked in");
+
+  await win("Booking").getByRole("button", { name: "Add Service" }).click();
+  await win("Add Service").getByLabel("Qty").fill("2");
+  await win("Add Service").getByLabel(/^Amount/).fill("5.25");
+  await submit("Add Service");
+  await expect(win("Booking").getByText("Amount : 90.5")).toBeVisible();
+
+  await win("Booking").getByRole("button", { name: "Edit", exact: true }).click();
+  await win("Edit booking").getByRole("button", { name: "Services" }).click();
+  await win("Edit booking").getByLabel("Discount").fill("0.5");
+  await win("Edit booking").getByRole("button", { name: "Apply" }).click();
+  await said("Discount applied");
+  await expect(win("Edit booking").getByText("USD 90.00")).toBeVisible();
+  await win("Edit booking").getByRole("button", { name: "← Back" }).click();
+
+  await win("Booking").getByRole("button", { name: "Exchange Room" }).click();
+  await win("Exchange Room").getByLabel("Room No").selectOption({ label: "202 Double Room" });
+  await submit("Exchange Room");
+  await said("Moved to room 202");
+
+  await win("Booking").getByRole("button", { name: "Add Payment" }).click();
+  await win("Add Payment").getByLabel("Amount").fill("500");
+  await submit("Add Payment");
+  await expect(win("Add Payment").getByText("Amount is more than the balance")).toBeVisible();
+  await win("Add Payment").getByLabel("Amount").fill("30");
+  await submit("Add Payment");
+  await said("Payment added, receipt 1");
+  await expect(win("Booking").getByText("Balance : 60")).toBeVisible();
+
+  await win("Booking").getByRole("button", { name: "Check out" }).click();
+  await expect(win("Add Payment").getByLabel("Amount")).toHaveValue("60");
+  await submit("Add Payment");
+  await said("Sara Tesfaye is checked out");
+  await win("Booking").getByRole("button", { name: "Invoice", exact: true }).click();
+  await expect(win("Invoice")).toContainText("90.00");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a booking is edited, cancelled and stays in the logs", async () => {
+  await page.getByRole("link", { name: "Reservation" }).click();
+  await button("Create Reservation").click();
+  await fill("New Reservation", { "Check-In Date:": day(3), "Check-Out Date:": day(5) });
+  // typing a known name offers the guest
+  await win("New Reservation").getByLabel("Name:", { exact: true }).fill("Sara");
+  await expect(page.locator("#known-guests option")).toHaveCount(1);
+  await win("New Reservation").getByLabel("Name:", { exact: true }).fill("Sara Tesfaye, 0900555301");
+  await expect(win("New Reservation").getByLabel("Phone:")).toHaveValue("0900555301");
+  await submit("New Reservation");
+  await win("Booking").getByRole("button", { name: "Cancel booking" }).click();
+  await fill("Cancel booking", { Comments: "Plans changed" });
+  await submit("Cancel booking");
+  await said("Booking marked Cancelled");
+  await win("Booking").getByRole("button", { name: "Logs" }).click();
+  await expect(page.getByRole("dialog").last()).toContainText("Plans changed");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Cancelled bookings").check();
+  await button("Submit").click();
+  await expect(page).toHaveURL(/cancelled=1/);
+  await expect(row("Sara Tesfaye")).toHaveCount(1);
+});
+
+test("files: upload bookings, then Excel, PDF and Download", async () => {
+  await page.goto(HOTEL + "/reservation");
+  const csv = (room: string) => ({ name: "bookings.csv", mimeType: "text/csv", buffer: Buffer.from(`Customer Name,CheckIn,CheckOut,Category,Room No.,Rate\n"Bekele, Dawit",${today},${day(1)},Single Room,101,\nLiya Worku,${today},${day(2)},Double Room,${room},60\n`) });
+  await page.getByLabel("Upload file").setInputFiles(csv("101"));
+  await submit("Upload bookings.csv", "Upload");
+  await expect(win("Upload bookings.csv").getByText("Row 3: Room 101 is not a Double Room")).toBeVisible();
+  await submit("Upload bookings.csv", "Cancel");
+  await expect(row("Bekele, Dawit")).toHaveCount(0);
+  await page.getByLabel("Upload file").setInputFiles(csv("201"));
+  await submit("Upload bookings.csv", "Upload");
+  await said("2 bookings uploaded");
+  await expect(row("Bekele, Dawit")).toBeVisible();
+
+  const save = async (name: string) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), button(name).click()]);
+    return { name: file.suggestedFilename(), data: await readFile(await file.path()) };
+  };
+  const excel = await save("Excel"), pdf = await save("PDF"), text = await save("Download");
+  expect(excel.name).toMatch(/\.xlsx$/);
+  expect(excel.data.subarray(0, 2).toString()).toBe("PK");
+  expect(pdf.data.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(text.data.toString()).toContain('"Bekele, Dawit"');
+});
+
+test("expenses, deposits, out of order and a photo id", async () => {
+  await page.getByRole("link", { name: "Expenses" }).click();
+  await button("Add Expenses").click();
+  await fill("Add Expenses", { Paid: "12.5", "Invoice No.": "INV-1" });
+  await submit("Add Expenses");
+  await said("Add Expenses: saved");
+  await expect(row("INV-1")).toContainText("12.5");
+  await button("Deposit").click();
+  await fill("Deposit", { Name: "Tour Company", Amount: "100" });
+  await submit("Deposit");
+  await expect(row("Tour Company")).toBeVisible();
+
+  await page.getByRole("link", { name: "Reservation" }).click();
+  await button("Out Of Order").click();
+  await submit("Out Of Order");
+  await expect(win("Out Of Order").getByText("Room 101 is not available for these dates")).toBeVisible();
+  await win("Out Of Order").getByLabel("Room No").selectOption({ label: "104, Single Room" });
+  await submit("Out Of Order");
+  await said("Room 104 is Out Of Order");
+  await page.getByRole("link", { name: "Rooms View" }).click();
+  await page.getByRole("button", { name: "Room 104, Maintenance" }).click();
+  await submit("Out Of Order", "Back in service");
+  await said("Room 104 is back in service");
+
+  await page.getByRole("button", { name: "Room 201, Assigned, Liya Worku" }).click();
+  await win("Booking").getByRole("button", { name: "Edit", exact: true }).click();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await win("Edit booking").getByLabel("Photo Id").setInputFiles({ name: "id.png", mimeType: "image/png", buffer: png });
+  await said("Photo Id uploaded");
+  const photo = (await win("Edit booking").getByRole("link", { name: "View" }).getAttribute("href"))!;
+  expect((await page.request.get(photo)).headers()["content-type"]).toBe("image/png");
+  await page.goto(HOTEL + "/dashboard");
+  await expect(page.getByRole("main").last()).toContainText("190");
+  await signOut(page);
+  // signed out, the picture is private
+  expect((await page.request.get(photo)).headers()["content-type"] ?? "").not.toContain("image");
+});
+
+test("a role sees only its own screens and buttons", async () => {
+  await signIn(page, "abel.lake");
+  await expect(page).toHaveURL(HOTEL + "/reservation");
+  await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveCount(1);
+  await expect(button("Create Reservation")).toHaveCount(0);
+  await page.goto(HOTEL + "/expenses");
+  await expect(page).toHaveURL(HOTEL + "/reservation");
+  await signOut(page);
+});
+
+test("every screen opens and fits on a phone", async () => {
+  await signIn(page, "superadmin");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const screens = ["dashboard", "stay-view", "rooms-view", "reservation", "guests", "reports", "expenses", "logs", "staff", "room-types", "analytics/performance", "analytics/trends"].map((s) => `${HOTEL}/${s}`);
+  for (const url of [...["hotels", "roles", "usernames", "logs"].map((s) => `/admin/${s}`), ...screens]) {
+    await page.goto(url);
+    await expect(page.locator("h1").first(), url).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${url} is wider than the phone`).toBeLessThanOrEqual(0);
+  }
+  await page.goto(HOTEL + "/reservation");
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("link", { name: "Guests" }).click();
+  await expect(page).toHaveURL(HOTEL + "/guests");
+});

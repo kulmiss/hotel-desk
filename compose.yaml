@@ -1,0 +1,35 @@
+# Runs Hotel Desk and its database. The two passwords come from the file .env (see README.md).
+name: hotel-desk
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hotel
+      POSTGRES_DB: hotel_desk
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Create the .env file first, see README.md}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP, because the first start runs a temporary server that has no TCP
+      test: pg_isready -h 127.0.0.1 -U hotel -d hotel_desk
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://hotel:${DB_PASSWORD}@db:5432/hotel_desk
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?Create the .env file first, see README.md}
+    ports:
+      # only this computer can open it
+      - "127.0.0.1:${PORT:-3000}:3000"
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      start_period: 60s
+volumes:
+  data:
