@@ -86,4 +86,5 @@ filter. Only sign-in, the superadmin area and scripts use `db()` directly.
 - The database itself refuses two bookings for one room on the same night.
 - Recorded payments, expenses and log lines cannot be edited or deleted by the app.
 - An early check-out frees the room but keeps the booked nights on the invoice.
+- A guest who leaves days late pays every extra night at the same rate.
 - Passwords are stored as scrypt hashes. Secrets live in `.env`, which is never committed.

@@ -7,7 +7,7 @@ import { addPaymentIn, type PaymentInput } from "./payments";
 import { addDays, dayIn, daysBetween, showDay } from "@/lib/dates";
 import { money, round2 } from "@/lib/money";
 import { UserError } from "@/lib/result";
-import type { Booking, BookingDetail, Payment, Service } from "@/lib/types";
+import { lateNights, type Booking, type BookingDetail, type Payment, type Service } from "@/lib/types";
 
 export type BookingInput = {
   checkIn: string; checkOut: string; roomTypeId: string; roomId: string | null;
@@ -229,10 +229,11 @@ export async function checkOut(ctx: HotelContext, id: string, payment?: PaymentI
       b = await getBooking(tx, id);
     }
     if (b.balance > 0) throw new UserError(`Pay the balance of ${money(b.balance, ctx.hotel.currency)} first`);
-    // leaving early frees the room today, but the booked nights stay on the invoice
-    const now = today(ctx), out = b.checkOut <= now ? b.checkOut : now > b.checkIn ? now : b.checkIn;
+    // leaving early frees the room today, but the booked nights stay on the invoice; b.nights already has every late night
+    const now = today(ctx), out = now > b.checkIn ? now : b.checkIn;
     await tx`update bookings set status = 'Checked out', check_out = ${out}, charged_nights = ${b.nights}, checked_out_at = now() where id = ${id}`;
-    await logHotel(tx, ctx, "Check out", `Checked out of room ${b.roomNo}`, { booking: b });
+    const late = lateNights(b, now);
+    await logHotel(tx, ctx, "Check out", `Checked out of room ${b.roomNo}${late ? `, ${late} late ${late === 1 ? "night" : "nights"} charged` : ""}`, { booking: b });
     return b.guestName;
   });
 }

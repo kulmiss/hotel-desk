@@ -6,7 +6,7 @@ import { attempt, Dialog, useUI } from "@/components/ui";
 import { SERVICES } from "@/config/app";
 import { showDay, showTime } from "@/lib/dates";
 import { money, num } from "@/lib/money";
-import { lookOf, type Booking } from "@/lib/types";
+import { lateNights, lookOf, type Booking } from "@/lib/types";
 import { paymentFields, useHotel } from "./HotelProvider";
 import { useLoad } from "./useLoad";
 
@@ -66,7 +66,7 @@ const List = ({ rows }: { rows: [string, string | number][] }) => (
 export function BookingPopup({ id, close }: { id: string; close: () => void }) {
   const h = useHotel(), a = useBookingActions(), { data: d, error } = useLoad(() => getBookingAction(h.hotel.slug, { id }), `${id} ${h.version}`), b = d?.booking;
   if (!d || !b) return <Dialog label="Booking" onClose={close} light outside width={800}><p className="note" role={error ? "alert" : undefined}>{error ?? "Loading..."}</p></Dialog>;
-  const edit = h.can("Reservation", "edit"), coming = b.status === "Assigned" || b.status === "Unassigned", here = b.status === "Checked in", closed = b.status === "Cancelled" || b.status === "No Show";
+  const edit = h.can("Reservation", "edit"), coming = b.status === "Assigned" || b.status === "Unassigned", here = b.status === "Checked in", closed = b.status === "Cancelled" || b.status === "No Show", late = lateNights(b, h.today());
   const buttons: [string, () => void, boolean][] = [
     ["Check in", () => a.checkIn(b), coming && edit],
     ["Edit", () => h.editBooking(id), edit && !closed],
@@ -91,7 +91,7 @@ export function BookingPopup({ id, close }: { id: string; close: () => void }) {
           <div className="two" style={{ gap: 4, fontSize: 14 }}><span className="row" style={{ gap: 6 }}><Icon name="phone" size={15} />{b.phone}</span><span className="row" style={{ gap: 6 }}><Icon name="mail" size={15} />{b.email}</span></div>
         </div>
         <div className="two">
-          <div style={{ padding: "13px 11px 4px", borderRight: "1px solid #ddd" }}><List rows={[["Checkin", showDay(b.checkIn)], ["Checkout", showDay(b.checkOut)], ["Channel", "PMS"], ["Room Type", b.roomType], ["Room Number", b.roomNo ?? "-"], ["No. of guest", b.pax], ["Meal Plan", b.mealPlan], ["Payment Mode", b.paymentMode]]} /></div>
+          <div style={{ padding: "13px 11px 4px", borderRight: "1px solid #ddd" }}><List rows={[["Checkin", showDay(b.checkIn)], ["Checkout", showDay(b.checkOut) + (late ? ` (${late} ${late === 1 ? "night" : "nights"} late, charged)` : "")], ["Channel", "PMS"], ["Room Type", b.roomType], ["Room Number", b.roomNo ?? "-"], ["No. of guest", b.pax], ["Meal Plan", b.mealPlan], ["Payment Mode", b.paymentMode]]} /></div>
           <div style={{ padding: "13px 11px 4px" }}><List rows={[["Booking ID", b.ref], ["Booking Date", showTime(b.bookedAt, h.hotel.timeZone)], ["Booked By", b.bookedBy], ["Segment", b.segment], ["Bill To", b.billTo], ["Special Request", b.specialRequest], ["Status", lookOf(b, h.today())]]} /></div>
         </div>
         <div className="two" style={{ padding: "6px 11px", background: "#0b5069", color: "#fff", fontSize: 17, fontWeight: 500 }}><span>Amount&nbsp;&nbsp; : {num(b.total)}</span><span>Balance&nbsp;&nbsp; : {num(b.balance)}</span></div>

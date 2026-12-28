@@ -6,7 +6,7 @@ import { attempt, Dialog, Fields, useUI, type FieldDef, type Values } from "@/co
 import { APP_NAME, GENDERS, ID_TYPES, MEAL_PLANS, PAYMENT_MODES, SEGMENTS } from "@/config/app";
 import { addDays, daysBetween, isDay, showDay, showTime } from "@/lib/dates";
 import { money, num, round2 } from "@/lib/money";
-import type { BookingDetail, Guest, Service } from "@/lib/types";
+import { lateNights, type BookingDetail, type Guest, type Service } from "@/lib/types";
 import { useBookingActions } from "./BookingPopup";
 import { documentLines } from "./BookingDocument";
 import { useHotel, type Preset } from "./HotelProvider";
@@ -127,7 +127,9 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   // the room this window started with, when it is taken on the new dates
   const lost = !locked && datesOk && free && !v.roomId ? everyRoom.find((r) => r.id === (b?.roomId ?? preset?.roomId) && r.typeId === typeId && !free.some((x) => x.id === r.id)) : undefined;
   const rooms = locked && current ? [current] : free ?? (chosen ? [chosen] : []), currency = h.hotel.currency;
-  const total = round2((+v.rate || 0) * (gone ? b!.nights : nights) + (b ? b.services - b.discount : 0));
+  // counted from the date in the form, so a new Check-Out Date shows at once
+  const late = here && datesOk ? lateNights({ status: b!.status, checkOut: to }, h.today()) : 0;
+  const total = round2((+v.rate || 0) * (gone ? b!.nights : nights + late) + (b ? b.services - b.discount : 0));
   const stay: FieldDef[] = [
     { key: "checkIn", label: "Check-In Date:", kind: "date", disabled: locked }, { key: "checkOut", label: "Check-Out Date:", kind: "date", disabled: gone }, { key: "nights", label: "Nights:", kind: "number", disabled: gone },
     { key: "roomTypeId", label: "Room Type:", kind: "select", disabled: locked, options: h.types.filter((t) => t.rooms.length || t.id === b?.roomTypeId).map((t) => ({ value: t.id, label: t.name })) },
@@ -144,6 +146,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     <form className="stack" onSubmit={submit} noValidate style={{ gap: 18 }}>
       <div style={{ textAlign: "end" }}>Total Amount : <strong>{money(total)}</strong></div>
       <Fields defs={stay} values={{ ...v, nights: badNights ?? String(gone ? b!.nights : nights || ""), by: b?.bookedBy ?? h.username, channel: "PMS" }} set={set} width={122} />
+      {late > 0 && <p className="note err" role="status">This guest is {late} {late === 1 ? "night" : "nights"} late to leave. The late nights are on the bill at the same rate.</p>}
       {lost && free!.length > 0 && <p className="note err" role="status">Room {lost.number} is not free for these dates. Choose another Room No, or save without one.</p>}
       {!locked && datesOk && free && !free.length && <p className="note mut">No room of this type is free for these dates. You can save without a Room No and choose it later.</p>}
       <div className="row between" style={{ padding: "6px 9px", background: "#d9d9d9", boxShadow: "0 1px 4px rgba(0,0,0,.35)" }}>

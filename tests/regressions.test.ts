@@ -93,6 +93,31 @@ describe("money", () => {
   });
 });
 
+describe("leaving late", () => {
+  it("every extra night is on the bill, and must be paid at check-out", async () => {
+    const h = await newHotel(), id = await lateGuest(h);
+    // booked one night, used two
+    expect(await h.get(id)).toMatchObject({ nights: 2, total: 2000, balance: 2000 });
+    expect((await reports.dashboard(h.ctx)).balance).toBe(2000);
+    await refused(bookings.checkOut(h.ctx, id, cash(1000)), "Pay the full balance");
+    await bookings.checkOut(h.ctx, id, cash(2000));
+    expect(await h.get(id)).toMatchObject({ status: "Checked out", checkOut: h.today, nights: 2, total: 2000, balance: 0 });
+    await h.book(101, 0, 1);
+  });
+  it("leaving on the Check-Out Date, or not arriving, costs nothing extra", async () => {
+    const h = await newHotel(), id = await h.book(101, -2, 1), waiting = await h.book(102, -3, -2);
+    await bookings.checkIn(h.ctx, id);
+    await bookings.editBooking(h.ctx, id, h.stay(101, -2, 0));
+    expect(await h.get(id)).toMatchObject({ nights: 2, total: 2000 });
+    expect(await h.get(waiting)).toMatchObject({ nights: 1, total: 1000 });
+  });
+  it("a longer stay replaces the late nights, and a free stay stays free", async () => {
+    const h = await newHotel(), id = await lateGuest(h);
+    await bookings.editBooking(h.ctx, id, h.stay(101, -2, 1, { name: "Late Guest", rate: 0 }));
+    expect(await h.get(id)).toMatchObject({ nights: 3, total: 0 });
+  });
+});
+
 describe("guests", () => {
   it("the same name and phone with another ID number is another person", async () => {
     const h = await newHotel(), person = (idNumber: string) => ({ ...bookings.blankGuest("Abel Test", "0900555140"), idNumber });
