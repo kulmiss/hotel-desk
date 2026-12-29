@@ -220,6 +220,21 @@ test("the Back button closes the windows of the page it leaves", async () => {
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 });
 
+test("quick clicks and typing in the day picker", async () => {
+  await page.goto(HOTEL + "/rooms-view");
+  const date = page.getByLabel("Date", { exact: true }), next = page.getByLabel("Next day");
+  await expect(date).toHaveValue(today);
+  await next.evaluate((b: HTMLElement) => { b.click(); });
+  await next.evaluate((b: HTMLElement) => { b.click(); });
+  await next.evaluate((b: HTMLElement) => { b.click(); });
+  await expect(date).toHaveValue(day(3));
+  await expect(page).toHaveURL(new RegExp(day(3)));
+  await date.focus();
+  await page.keyboard.type("02032027");
+  await expect(date).toHaveValue("2027-02-03");
+  await expect(page).toHaveURL(/2027-02-03/);
+});
+
 test("files: upload bookings, then Excel, PDF and Download", async () => {
   await page.goto(HOTEL + "/reservation");
   const csv = (room: string) => ({ name: "bookings.csv", mimeType: "text/csv", buffer: Buffer.from(`Customer Name,CheckIn,CheckOut,Category,Room No.,Rate\n"Bekele, Dawit",${today},${day(1)},Single Room,101,\nLiya Worku,${today},${day(2)},Double Room,${room},60\n`) });

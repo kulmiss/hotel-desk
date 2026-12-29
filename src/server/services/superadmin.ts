@@ -41,7 +41,7 @@ export async function findHotel(slug: string): Promise<Hotel | null> {
 
 const checkUsername = (raw: string) => {
   const username = raw.trim().toLowerCase();
-  if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw new UserError("Username: at least 3 letters or numbers, no spaces");
+  if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw new UserError("Username: 3 to 40 letters or numbers, no spaces");
   return username;
 };
 const checkPassword = (p: string) => {

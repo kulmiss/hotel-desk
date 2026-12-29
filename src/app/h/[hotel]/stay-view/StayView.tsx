@@ -51,7 +51,7 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
           <button type="button" className="sm" aria-label="Refresh" title="Refresh" onClick={() => { setQ(""); go(today); router.refresh(); say("Stay View is up to date"); }}><Icon name="refresh" size={17} /></button>
           <button type="button" className="sm" aria-label="Search" title="Search" aria-pressed={find} onClick={() => { setFind(!find); setQ(""); }}><Icon name="search" size={17} /></button>
           {find && <input className="in" type="search" aria-label="Search guest or room" placeholder="Guest or room" value={q} autoFocus onChange={(e) => setQ(e.target.value)} style={{ width: 150 }} />}
-          <QuickButtons /><DayPicker day={start} go={go} step={(n) => addDays(start, n)} />
+          <QuickButtons /><DayPicker day={start} go={go} />
         </div>
       </div>
       <div style={{ overflowX: "auto", background: "#fff" }}><div style={{ minWidth: days === 7 ? 760 : 1240 }}>
