@@ -164,7 +164,9 @@ async function checkBill(tx: Tx, id: string) {
   if (b.balance < 0) throw new UserError(`The guest already paid ${money(b.paid)}, which is more than the new total`);
 }
 
-export async function editBooking(ctx: HotelContext, id: string, { guest, extraGuests, ...i }: BookingInput) {
+/** What the edit window showed when it was opened. */
+export type Seen = Pick<BookingInput, "checkIn" | "checkOut" | "roomTypeId" | "roomId" | "rate">;
+export async function editBooking(ctx: HotelContext, id: string, { guest, extraGuests, ...i }: BookingInput, seen?: Seen) {
   const name = guest.name.trim();
   if (!name) throw new UserError("Name is required");
   await inHotel(ctx, async (tx) => {
@@ -174,6 +176,9 @@ export async function editBooking(ctx: HotelContext, id: string, { guest, extraG
     // a guest in the house keeps the room and arrival day; Exchange Room moves them
     const fixed = here || gone ? { checkIn: old.checkIn, roomTypeId: old.roomTypeId, roomId: old.roomId } : {};
     const next = { ...i, ...fixed, ...(gone ? { checkOut: old.checkOut } : {}), complimentary: old.complimentary };
+    // saving an old window would silently undo what another person changed meanwhile
+    const stale = seen && (Object.keys(seen) as (keyof Seen)[]).some((k) => !(k in fixed) && seen[k] !== old[k]);
+    if (stale) throw new UserError("Someone else changed this booking. Close this window and open it again");
     if (!gone) checkDates(next);
     if (!here && !gone) await checkRoomType(tx, next.roomTypeId);
     const moved = next.roomId !== old.roomId || next.checkIn !== old.checkIn || next.checkOut !== old.checkOut;

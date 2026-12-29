@@ -100,6 +100,20 @@ it("a guest who arrives after midnight can check in for the night that already s
   expect(await h.get(id)).toMatchObject({ status: "Checked in", nights: 1, total: 1000 });
 });
 
+it("an old edit window cannot undo what another person changed", async () => {
+  const h = await newHotel(), id = await h.book(101, 0, 1), { checkIn, checkOut, roomTypeId, roomId, rate } = await h.get(id);
+  const seen = { checkIn, checkOut, roomTypeId, roomId, rate };
+  await bookings.editBooking(h.ctx, id, h.stay(101, 0, 3), seen);
+  await refused(bookings.editBooking(h.ctx, id, h.stay(101, 0, 1, { phone: "0911" }), seen), "Someone else changed this booking");
+  expect((await h.get(id)).nights).toBe(3);
+  // moving a guest who is in the hotel does not disturb the window: the room is kept anyway
+  await bookings.checkIn(h.ctx, id);
+  const now = { ...seen, checkOut: h.day(3) };
+  await bookings.exchangeRoom(h.ctx, id, h.room(102).id);
+  await bookings.editBooking(h.ctx, id, h.stay(101, 0, 4), now);
+  expect(await h.get(id)).toMatchObject({ roomNo: 102, nights: 4 });
+});
+
 describe("leaving late", () => {
   it("the late nights are shown as used, and nobody else gets them", async () => {
     const h = await newHotel(), id = await h.book(101, -3, 1, { name: "Late Guest" });

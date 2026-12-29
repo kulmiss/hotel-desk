@@ -27,6 +27,7 @@ export const booking = z.object({
   billTo: text, specialRequest: z.string().max(2000, "Special Request is too long"), complimentary: z.boolean(), guest,
   extraGuests: z.array(z.object({ name: z.string().max(120), idNumber: z.string().max(80) })).max(20, "Too many additional guests"),
 });
+export const seen = booking.pick({ checkIn: true, checkOut: true, roomTypeId: true, roomId: true, rate: true });
 export const payment = z.object({ type: z.enum(PAYMENT_TYPES), amount: positive(), details: text, comments: text });
 export const many = z.object({
   kind: z.enum(["Multi Booking", "Groups"]), name: z.string().max(120), phone: z.string().max(40), roomTypeId: id,
