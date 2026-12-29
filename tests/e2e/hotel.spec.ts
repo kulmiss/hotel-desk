@@ -321,3 +321,19 @@ test("every screen opens and fits on a phone", async () => {
   await page.getByRole("link", { name: "Guests" }).click();
   await expect(page).toHaveURL(HOTEL + "/guests");
 });
+
+test("an amount is found with and without its comma", async () => {
+  await page.goto(HOTEL + "/room-types");
+  await button("Add Room Type").click();
+  const w = win("Add Room Type");
+  await w.getByLabel("Room Type").fill("Suite");
+  await w.getByLabel(/^Rate/).fill("3800");
+  await w.getByLabel("Room No.").fill("901");
+  await submit("Add Room Type");
+  await said("Suite: saved");
+  for (const typed of ["3800", "3,800"]) {
+    await page.getByLabel("Search:").fill(typed);
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(row("Suite")).toBeVisible();
+  }
+});

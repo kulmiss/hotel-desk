@@ -33,6 +33,11 @@ function text<R>(c: Column<R>, r: R) {
   return v == null ? "" : typeof v === "number" ? num(v) : v;
 }
 
+/** Shown as 3,800, and also found by typing 3800. */
+const has = <R,>(c: Column<R>, r: R, words: string) => text(c, r).toLowerCase().includes(words) || (typeof c.value(r) === "number" && String(c.value(r)).includes(words));
+/** One table cell for the clipboard. A spreadsheet must not run it as a formula or split it. */
+const plain = (v: Cell) => (typeof v === "number" ? v : v.replace(/\s+/g, " ").replace(/^(?=[=@])/, "'"));
+
 export function DataTable<R>({ title, columns, rows, rowKey, actions, size: firstSize = 10, sort: firstSort = null }: {
   title: string; columns: Column<R>[]; rows: readonly R[]; rowKey: (row: R) => string | number; actions?: (row: R) => RowAction[]; size?: number; sort?: Sort;
 }) {
@@ -43,9 +48,9 @@ export function DataTable<R>({ title, columns, rows, rowKey, actions, size: firs
 
   const found = useMemo(() => {
     const words = q.trim().toLowerCase(), active = Object.entries(filters).filter(([, v]) => v);
-    const list = rows.filter((r) => (!words || columns.some((c) => text(c, r).toLowerCase().includes(words))) && active.every(([i, v]) => {
+    const list = rows.filter((r) => (!words || columns.some((c) => has(c, r, words))) && active.every(([i, v]) => {
       const c = columns[+i], t = text(c, r);
-      return c.pick ? t === v : t.toLowerCase().includes(v.toLowerCase());
+      return c.pick ? t === v : has(c, r, v.trim().toLowerCase());
     }));
     const c = sort && columns[sort.col];
     if (!c) return list;
@@ -66,7 +71,7 @@ export function DataTable<R>({ title, columns, rows, rowKey, actions, size: firs
   const copy = async () => {
     const s = sheet();
     try {
-      await navigator.clipboard.writeText([s.head, ...s.rows].map((r) => r.join("\t")).join("\n"));
+      await navigator.clipboard.writeText([s.head, ...s.rows].map((r) => r.map(plain).join("\t")).join("\n"));
       say(`Copied ${s.rows.length} rows`);
     } catch { say("This browser did not allow Copy"); }
   };
