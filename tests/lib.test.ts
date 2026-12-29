@@ -41,6 +41,11 @@ describe("room numbers", () => {
 });
 
 describe("csv", () => {
+  it("reads what Excel and old Macs write", () => {
+    for (const t of ["Name,Phone\rAbel,1\r", "Name;Phone\r\nAbel;1", "Name\tPhone\nAbel\t1", "\uFEFFName,Phone\nAbel,1"]) expect(csvRecords(t)).toEqual([{ name: "Abel", phone: "1" }]);
+    expect(csvRecords("Name,Phone\nA;B,1")).toEqual([{ name: "A;B", phone: "1" }]);
+    expect(() => csvRecords('Name,Phone\n"Abel,1\nSara,2')).toThrow("never closed");
+  });
   it("survives commas, quotes and new lines", () => {
     const rows = [["Name", "Note"], ['Abel "A", Jr', "two\nlines"]];
     expect(parseCsv(toCsv(rows))).toEqual(rows);

@@ -120,10 +120,11 @@ export const uploadGuestsAction = hotelAction([["Guests", "edit"]], csv, async (
   }));
   return { message: `${await guests.importGuests(ctx, list)} guests uploaded`, ...none };
 });
+const empty = (v: unknown) => (v === "" ? null : v);
 const bookingRow = z.object({
   name: z.string().min(1, "Customer Name is required").max(120), phone: z.string().max(40), email: z.union([z.literal(""), z.email("Email is not valid")]),
-  roomType: z.string().min(1, "Category is required"), room: z.union([z.literal("").transform(() => null), z.coerce.number("Room No. is not a number").int()]),
-  checkIn: f.day("CheckIn"), checkOut: f.day("CheckOut"), rate: z.union([z.literal("").transform(() => null), f.positive("Rate")]), pax: f.booking.shape.pax,
+  roomType: z.string().min(1, "Category is required"), room: z.preprocess(empty, z.coerce.number("Room No. is not a number").int("Room No. is not a number").nullable()),
+  checkIn: f.day("CheckIn"), checkOut: f.day("CheckOut"), rate: z.preprocess(empty, z.nullable(f.positive("Rate"))), pax: f.booking.shape.pax,
 });
 export const uploadBookingsAction = hotelAction([["Reservation", "add"]], csv, async (ctx, i) => {
   const list = rows(i.csv, ["Customer Name", "CheckIn", "CheckOut", "Category"], 500).map((r, n) => check(n, bookingRow, {
