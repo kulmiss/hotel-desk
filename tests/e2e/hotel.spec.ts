@@ -215,6 +215,9 @@ test("the Back button closes the windows of the page it leaves", async () => {
   await page.getByRole("link", { name: "Reservation" }).click();
   await button("Create Reservation").click();
   await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(button("Create Reservation")).toBeFocused();
+  await button("Create Reservation").click();
   await page.goBack();
   await expect(page).toHaveURL(/dashboard/);
   await expect(page.locator("dialog[open]")).toHaveCount(0);
