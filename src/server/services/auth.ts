@@ -93,7 +93,9 @@ export async function changePassword(userId: string, token: string, current: str
   if (problem) throw new UserError(problem);
   const passwordHash = await hashPassword(next);
   await db().begin(async (tx) => {
-    await tx`update users set password_hash = ${passwordHash} where id = ${userId}`;
+    // the superadmin may have reset the password meanwhile, and that one stays
+    const done = await tx`update users set password_hash = ${passwordHash} where id = ${userId} and password_hash = ${u.passwordHash} returning 1`;
+    if (!done.length) throw new UserError("The Current Password is wrong");
     // signs out every other device
     await tx`delete from sessions where user_id = ${userId} and token_hash <> ${hashToken(token)}`;
     await tx`insert into activity_logs ${tx({ hotelId: u.hotelId, action: "Change Password", changedBy: u.username })}`;

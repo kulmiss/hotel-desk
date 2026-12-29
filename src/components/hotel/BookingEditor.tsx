@@ -130,7 +130,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   const rooms = locked && current ? [current] : free ?? (chosen ? [chosen] : []), currency = h.hotel.currency;
   // counted from the date in the form, so a new Check-Out Date shows at once
   const late = here && datesOk ? lateNights({ status: b!.status, checkOut: to }, h.today()) : 0;
-  const total = round2((+v.rate || 0) * (gone ? b!.nights : nights + late) + (b ? b.services - b.discount : 0));
+  const total = round2(Math.max(0, (+v.rate || 0) * (gone ? b!.nights : nights + late) + (b ? b.services - b.discount : 0)));
   const stay: FieldDef[] = [
     { key: "checkIn", label: "Check-In Date:", kind: "date", disabled: locked }, { key: "checkOut", label: "Check-Out Date:", kind: "date", disabled: gone }, { key: "nights", label: "Nights:", kind: "number", disabled: gone },
     { key: "roomTypeId", label: "Room Type:", kind: "select", disabled: locked, options: h.types.filter((t) => t.rooms.length || t.id === b?.roomTypeId).map((t) => ({ value: t.id, label: t.name })) },

@@ -340,3 +340,12 @@ test("an amount is found with and without its comma", async () => {
     await expect(row("Suite")).toBeVisible();
   }
 });
+
+test("opening a screen again from the menu shows the usual dates in the boxes", async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(HOTEL + "/reservation?from=2026-01-05&to=2026-02-05");
+  await expect(page.getByLabel("From Date:")).toHaveValue("2026-01-05");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Reservation" }).click();
+  await expect(page).toHaveURL(HOTEL + "/reservation");
+  await expect(page.getByLabel("From Date:")).not.toHaveValue("2026-01-05");
+});

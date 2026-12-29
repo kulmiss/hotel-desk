@@ -4,6 +4,7 @@ import * as guests from "@/server/services/guests";
 import * as payments from "@/server/services/payments";
 import * as reports from "@/server/services/reports";
 import * as rooms from "@/server/services/rooms";
+import { db } from "@/server/db";
 import { cash, newHotel, refused, type TestHotel } from "./helpers";
 
 let h: TestHotel;
@@ -172,6 +173,22 @@ describe("money and reports agree", () => {
     const income = await reports.report(x.ctx, { kind: "Income Report", from: x.today, to: x.today, status: "All", q: "" });
     expect(income.rows).toHaveLength(2);
     expect(await payments.unpaid(x.ctx)).toMatchObject([{ balance: 1500 }]);
+  });
+  it("a guest who arrived and left today still counts as an arrival", async () => {
+    const x = await newHotel("Short Stay"), id = await x.book(101, 0, 1), seen = async () => (await reports.dashboard(x.ctx)).arrivals;
+    await bookings.checkIn(x.ctx, id);
+    await bookings.checkOut(x.ctx, id, cash(1000));
+    expect(await seen()).toEqual({ total: 1, done: 1 });
+  });
+  it("a guest who is late to leave is on today's Departure and Complimentary reports", async () => {
+    const x = await newHotel("Late Free"), id = await bookings.createBooking(x.ctx, { ...x.stay(101, -2, 0), complimentary: true, rate: 0 });
+    await bookings.checkIn(x.ctx, id);
+    await db()`update bookings set check_out = ${x.day(-1)} where id = ${id}`;
+    const on = async (kind: reports.ReportKind, day: string) => (await reports.report(x.ctx, { kind, from: day, to: day, status: "All", q: "" })).rows.length;
+    for (const kind of ["Departure Report", "Complimentary Rooms"] as const) {
+      expect([kind, await on(kind, x.today), await on(kind, x.day(-1)), await on(kind, x.day(1))]).toEqual([kind, 1, 1, 0]);
+    }
+    expect((await reports.dashboard(x.ctx)).departures.total).toBe(1);
   });
   it("every report opens", async () => {
     for (const kind of reports.REPORT_KINDS) expect((await reports.report(h.ctx, { kind, from: h.day(-5), to: h.day(40), status: "All", q: "" })).rows).toBeInstanceOf(Array);
