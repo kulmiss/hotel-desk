@@ -2,7 +2,7 @@ import { addDays, dayIn, daysBetween, hourIn, monthName, shortDay, weekday } fro
 import { round2 } from "./money";
 import type { Booking } from "./types";
 
-export type StayFact = Pick<Booking, "id" | "status" | "checkIn" | "checkOut" | "nights" | "rate" | "segment" | "mealPlan" | "paymentMode" | "bookedAt" | "complimentary" | "checkedInAt">;
+export type StayFact = Pick<Booking, "id" | "roomId" | "status" | "checkIn" | "checkOut" | "nights" | "rate" | "segment" | "mealPlan" | "paymentMode" | "bookedAt" | "complimentary" | "checkedInAt">;
 export type Mode = "Monthly" | "Weekly" | "Daily";
 export type FilterBy = "Checkout Date" | "Checkin Date" | "Booking Date";
 type Facts = { rooms: number; stays: StayFact[]; bookings: StayFact[] };
@@ -25,6 +25,8 @@ const keyOf = (d: string, mode: Mode) =>
 
 /** The nights a booking really used: an early check-out frees the later nights. */
 const nightsOf = (b: StayFact) => Array.from({ length: Math.max(0, daysBetween(b.checkIn, b.checkOut)) }, (_, i) => addDays(b.checkIn, i));
+/** True the first time. One room is one sold night, also when a guest left late and the next booking had already begun. */
+const firstIn = () => { const seen = new Set<string>(); return (b: StayFact, d: string) => { const k = `${b.roomId} ${d}`, first = !seen.has(k); seen.add(k); return first; }; };
 const filterDay = (b: StayFact, r: Range) =>
   r.by === "Checkout Date" ? b.checkOut : r.by === "Checkin Date" ? b.checkIn : dayIn(r.timeZone, b.bookedAt);
 const real = (b: StayFact) => b.status !== "Cancelled" && b.status !== "No Show";
@@ -32,10 +34,11 @@ const real = (b: StayFact) => b.status !== "Cancelled" && b.status !== "No Show"
 export function performance(f: Facts, r: Range) {
   const ps = periods(r), at = new Map(ps.map((p, i) => [p.key, i])), zero = () => ps.map(() => 0);
   const sold = zero(), income = zero(), payingNights = zero(), sales = zero(), nights = zero(), segments = new Map<string, { sales: number[]; nights: number[] }>();
+  const first = firstIn();
   for (const b of f.stays) for (const d of nightsOf(b)) {
     if (d < r.from || d > r.to) continue;
     const i = at.get(keyOf(d, r.mode))!;
-    sold[i]++;
+    if (first(b, d)) sold[i]++;
     if (!b.complimentary) { income[i] += b.rate; payingNights[i]++; }
   }
   for (const b of f.bookings.filter(real)) {
@@ -63,7 +66,8 @@ export function trends(f: Facts, r: Range, lists: { mealPlans: readonly string[]
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], dow = (d: string) => (weekday(d) + 6) % 7;
   const open = days.map(() => 0), sold = days.map(() => 0);
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) open[dow(d)] += f.rooms;
-  for (const b of f.stays) for (const d of nightsOf(b)) if (d >= r.from && d <= r.to) sold[dow(d)]++;
+  const first = firstIn();
+  for (const b of f.stays) for (const d of nightsOf(b)) if (d >= r.from && d <= r.to && first(b, d)) sold[dow(d)]++;
   const lastMinute = kept.filter((b) => bookedOn(b) >= b.checkIn), hours = Array.from({ length: 12 }, (_, i) => String(i * 2));
   // one walk over the bookings, not one for every month
   const made = new Map<string, number>(), lost = new Map<string, number>(), more = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);

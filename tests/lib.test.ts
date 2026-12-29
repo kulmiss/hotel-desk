@@ -86,8 +86,9 @@ describe("duplicates", () => {
 });
 
 describe("analytics", () => {
+  let room = 0;
   const stay = (more: Partial<StayFact>): StayFact => ({
-    id: "1", status: "Checked out", checkIn: "2027-01-30", checkOut: "2027-02-02", nights: 3, rate: 1000, segment: "Walk-in", mealPlan: "CP",
+    id: "1", roomId: String(++room), status: "Checked out", checkIn: "2027-01-30", checkOut: "2027-02-02", nights: 3, rate: 1000, segment: "Walk-in", mealPlan: "CP",
     paymentMode: "Pay at Hotel", bookedAt: "2027-01-28T09:00:00Z", complimentary: false, checkedInAt: null, ...more,
   });
   const r = { from: "2027-01-01", to: "2027-02-28", mode: "Monthly", by: "Checkout Date", timeZone: "UTC" } as const;

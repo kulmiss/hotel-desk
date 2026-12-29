@@ -1,3 +1,4 @@
+import { db } from "@/server/db";
 import { describe, expect, it, vi } from "vitest";
 import { performance, trends } from "@/lib/analytics";
 import * as admin from "@/server/services/superadmin";
@@ -173,8 +174,17 @@ describe("guests", () => {
   });
 });
 
+it("one room is never two sold rooms in one night", async () => {
+  const h = await newHotel(), first = await h.book(101, -3, -1), second = await h.book(101, -1, 1);
+  await bookings.checkIn(h.ctx, first).catch(() => {});
+  await db()`update bookings set status = 'Checked out', check_out = ${h.today}, checked_out_at = now() where id = ${first}`; // left a day late
+  await bookings.checkIn(h.ctx, second);
+  const range = { from: h.day(-3), to: h.today, mode: "Daily", by: "Checkin Date", timeZone: h.hotel.timeZone } as const;
+  expect(performance(await reports.analyticsFacts(h.ctx, range), range).occupancy).toEqual([25, 25, 25, 25]);
+});
+
 it("Trend Analysis stays fast with many bookings", () => {
-  const b = { id: "1", status: "Checked out", checkIn: "2026-05-01", checkOut: "2026-05-03", nights: 2, rate: 10, segment: "Phone", mealPlan: "CP", paymentMode: "Prepaid", bookedAt: "2026-05-01T09:00:00Z", complimentary: false, checkedInAt: null } as const;
+  const b = { id: "1", roomId: "1", status: "Checked out", checkIn: "2026-05-01", checkOut: "2026-05-03", nights: 2, rate: 10, segment: "Phone", mealPlan: "CP", paymentMode: "Prepaid", bookedAt: "2026-05-01T09:00:00Z", complimentary: false, checkedInAt: null } as const;
   const start = Date.now(), range = { from: "2023-01-01", to: "2026-12-31", mode: "Monthly", by: "Booking Date", timeZone: "Africa/Nairobi" } as const;
   trends({ rooms: 9, stays: [], bookings: Array.from({ length: 60_000 }, () => b) }, range, { mealPlans: ["CP"], paymentModes: ["Prepaid"] });
   expect(Date.now() - start).toBeLessThan(5000);
