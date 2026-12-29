@@ -109,7 +109,9 @@ export async function createMany(ctx: HotelContext, i: { kind: "Multi Booking" |
   return inHotel(ctx, async (tx) => {
     const type = await checkRoomType(tx, i.roomTypeId);
     await tx`select 1 from rooms where room_type_id = ${type.id} and active order by number for update`;
-    const free = await freeRooms(tx, i.checkIn, i.checkOut, { typeId: type.id });
+    const busy = new Set((await tx<{ roomId: string }[]>`select room_id from bookings where status = 'Checked in'`).map((b) => b.roomId));
+    // rooms where a guest still has to leave come last
+    const free = [...(await freeRooms(tx, i.checkIn, i.checkOut, { typeId: type.id }))].sort((a, b) => +busy.has(a.id) - +busy.has(b.id));
     if (free.length < i.rooms) throw new UserError(`Only ${free.length} rooms are available`);
     const guestId = await findOrAddGuest(tx, ctx, blankGuest(i.name.trim(), i.phone.trim()));
     await insertBookings(tx, ctx, free.slice(0, i.rooms).map((r) => ({
@@ -162,7 +164,9 @@ async function checkBill(tx: Tx, id: string) {
   if (b.balance < 0) throw new UserError(`The guest already paid ${money(b.paid)}, which is more than the new total`);
 }
 
-export async function editBooking(ctx: HotelContext, id: string, { guest, extraGuests, ...i }: BookingInput) {
+/** What the edit window showed when it was opened. */
+export type Seen = Pick<BookingInput, "checkIn" | "checkOut" | "roomTypeId" | "roomId" | "rate">;
+export async function editBooking(ctx: HotelContext, id: string, { guest, extraGuests, ...i }: BookingInput, seen?: Seen) {
   const name = guest.name.trim();
   if (!name) throw new UserError("Name is required");
   await inHotel(ctx, async (tx) => {
@@ -172,6 +176,9 @@ export async function editBooking(ctx: HotelContext, id: string, { guest, extraG
     // a guest in the house keeps the room and arrival day; Exchange Room moves them
     const fixed = here || gone ? { checkIn: old.checkIn, roomTypeId: old.roomTypeId, roomId: old.roomId } : {};
     const next = { ...i, ...fixed, ...(gone ? { checkOut: old.checkOut } : {}), complimentary: old.complimentary };
+    // saving an old window would silently undo what another person changed meanwhile
+    const stale = seen && (Object.keys(seen) as (keyof Seen)[]).some((k) => !(k in fixed) && seen[k] !== old[k]);
+    if (stale) throw new UserError("Someone else changed this booking. Close this window and open it again");
     if (!gone) checkDates(next);
     if (!here && !gone) await checkRoomType(tx, next.roomTypeId);
     const moved = next.roomId !== old.roomId || next.checkIn !== old.checkIn || next.checkOut !== old.checkOut;
@@ -209,7 +216,8 @@ export async function checkIn(ctx: HotelContext, id: string) {
     if (b.status === "Unassigned") throw new UserError("Choose a Room No first");
     if (b.status !== "Assigned") throw new UserError(`This booking is ${b.status}`);
     if (b.checkIn > now) throw new UserError(`Check-In Date is ${showDay(b.checkIn)}`);
-    if (b.checkOut <= now) throw new UserError(`Check-Out Date was ${showDay(b.checkOut)}. Edit the dates first`);
+    // a guest who arrives after midnight may still sleep until the Check-Out Date
+    if (b.checkOut < now) throw new UserError(`Check-Out Date was ${showDay(b.checkOut)}. Edit the dates first`);
     const [other] = await tx<{ guestName: string }[]>`select guest_name from booking_rows where room_id = ${b.roomId} and status = 'Checked in'`;
     if (other) throw new UserError(`Room ${b.roomNo} still has ${other.guestName}. Check them out first`);
     await tx`update bookings set status = 'Checked in', checked_in_at = now() where id = ${id}`;

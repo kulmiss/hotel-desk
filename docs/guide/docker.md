@@ -87,6 +87,28 @@ Every start applies new database changes by itself.
 `docker compose down -v` removes the system **and all its data**. Without `-v`, the data stays.
 :::
 
+## Backup
+
+This saves everything (hotels, bookings, money, photos and usernames) in one file, inside the `hotel-desk` folder:
+
+```sh
+docker compose exec -T db pg_dump -U hotel -Fc hotel_desk > hotel-$(date +%F).dump
+```
+
+The file has guests' private details. Keep a copy in a safe place, on another computer or disk, and never put it on GitHub.
+
+To bring a backup back, use the name of your own file. On a new computer, do the setup on this page first.
+
+```sh
+docker compose stop app
+docker compose exec -T db pg_restore -U hotel -d hotel_desk --clean --if-exists < hotel-2026-12-30.dump
+docker compose up -d --wait
+```
+
+::: warning This replaces everything
+Bringing a backup back removes everything that was saved after it was made.
+:::
+
 ## If something goes wrong
 
 | What you see | What to do |

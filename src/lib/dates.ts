@@ -12,9 +12,18 @@ export const daysBetween = (a: string, b: string) => Math.round((utc(b) - utc(a)
 export const weekday = (d: string) => new Date(utc(d)).getUTCDay();
 export const monthName = (i: number) => MONTHS[i];
 
+/** Making a formatter is slow, and reports need the same one for every row. */
+const made = new Map<string, Intl.DateTimeFormat>();
+function formatter(timeZone: string, o: Intl.DateTimeFormatOptions) {
+  const key = timeZone + JSON.stringify(o), old = made.get(key), f = old ?? new Intl.DateTimeFormat("en-US", { timeZone, ...o });
+  if (!old) made.set(key, f);
+  return f;
+}
+const DAY_PARTS = { year: "numeric", month: "2-digit", day: "2-digit" } as const;
+
 export function dayIn(timeZone: string, at: Date | string = new Date()) {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" })
+    formatter(timeZone, DAY_PARTS)
       .formatToParts(new Date(at)).map((x) => [x.type, x.value]),
   );
   return `${p.year}-${p.month}-${p.day}`;
@@ -27,11 +36,11 @@ export const showDay = (d: string | null) =>
 export const shortDay = (d: string) => `${d.slice(8, 10)} ${MONTHS[+d.slice(5, 7) - 1]}`;
 
 export function hourIn(timeZone: string, at: string) {
-  return +new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(new Date(at));
+  return +formatter(timeZone, { hour: "2-digit", hourCycle: "h23" }).format(new Date(at));
 }
 /** 28 Dec 26 3:44 PM */
 export function showTime(at: string, timeZone: string) {
-  const t = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit", hour12: true })
+  const t = formatter(timeZone, { hour: "numeric", minute: "2-digit", hour12: true })
     .format(new Date(at)).replace(/\s/g, " ");
   return `${showDay(dayIn(timeZone, at))} ${t}`;
 }

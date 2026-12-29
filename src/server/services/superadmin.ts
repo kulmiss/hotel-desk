@@ -2,8 +2,7 @@ import { db, type Tx } from "../db";
 import { logSuperadmin } from "../log";
 import { hashPassword, passwordProblem } from "../password";
 import type { Hotel } from "../tenant";
-import { CURRENCIES } from "@/config/app";
-import { dayIn } from "@/lib/dates";
+import { CURRENCIES, TIME_ZONES } from "@/config/app";
 import { UserError } from "@/lib/result";
 import { cleanPermissions, MODULE_NAMES, type Permissions } from "@/lib/permissions";
 
@@ -42,7 +41,7 @@ export async function findHotel(slug: string): Promise<Hotel | null> {
 
 const checkUsername = (raw: string) => {
   const username = raw.trim().toLowerCase();
-  if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw new UserError("Username: at least 3 letters or numbers, no spaces");
+  if (!/^[a-z0-9._-]{3,40}$/.test(username)) throw new UserError("Username: 3 to 40 letters or numbers, no spaces");
   return username;
 };
 const checkPassword = (p: string) => {
@@ -72,7 +71,7 @@ const run = <T>(work: (tx: Tx) => Promise<T>) => unique(db().begin(work) as Prom
 export type HotelInput = { name: string; city: string; phone: string; currency: string; timeZone: string };
 const checkHotel = (i: HotelInput) => {
   if (!CURRENCIES.includes(i.currency)) throw new UserError("Choose a Currency");
-  try { dayIn(i.timeZone); } catch { throw new UserError("Choose a Time Zone"); }
+  if (!TIME_ZONES.includes(i.timeZone)) throw new UserError("Choose a Time Zone");
   return { name: required(i.name, "Hotel Name"), city: i.city.trim(), phone: i.phone.trim(), currency: i.currency, timeZone: i.timeZone };
 };
 

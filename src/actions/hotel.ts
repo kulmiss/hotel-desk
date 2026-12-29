@@ -34,8 +34,8 @@ export const unpaidAction = hotelAction([["Payments", "add"]], z.object({}), asy
 // ----- bookings
 export const createBookingAction = hotelAction([["Reservation", "add"]], f.booking, async (ctx, i) => ({ message: "Reservation created", data: await bookings.createBooking(ctx, i) }));
 export const createManyAction = hotelAction([["Reservation", "add"]], f.many, async (ctx, i) => ({ message: `${await bookings.createMany(ctx, i)} rooms reserved`, ...none }));
-export const editBookingAction = hotelAction([["Reservation", "edit"]], byId.extend({ booking: f.booking }), async (ctx, i) => {
-  await bookings.editBooking(ctx, i.id, i.booking);
+export const editBookingAction = hotelAction([["Reservation", "edit"]], byId.extend({ booking: f.booking, seen: f.seen.optional() }), async (ctx, i) => {
+  await bookings.editBooking(ctx, i.id, i.booking, i.seen);
   return { message: "Booking saved", ...none };
 });
 export const checkInAction = hotelAction([["Reservation", "edit"]], byId, async (ctx, i) => ({ message: `${await bookings.checkIn(ctx, i.id)} is checked in`, ...none }));
@@ -120,10 +120,11 @@ export const uploadGuestsAction = hotelAction([["Guests", "edit"]], csv, async (
   }));
   return { message: `${await guests.importGuests(ctx, list)} guests uploaded`, ...none };
 });
+const empty = (v: unknown) => (v === "" ? null : v);
 const bookingRow = z.object({
   name: z.string().min(1, "Customer Name is required").max(120), phone: z.string().max(40), email: z.union([z.literal(""), z.email("Email is not valid")]),
-  roomType: z.string().min(1, "Category is required"), room: z.union([z.literal("").transform(() => null), z.coerce.number("Room No. is not a number").int()]),
-  checkIn: f.day("CheckIn"), checkOut: f.day("CheckOut"), rate: z.union([z.literal("").transform(() => null), f.positive("Rate")]), pax: f.booking.shape.pax,
+  roomType: z.string().min(1, "Category is required"), room: z.preprocess(empty, z.coerce.number("Room No. is not a number").int("Room No. is not a number").nullable()),
+  checkIn: f.day("CheckIn"), checkOut: f.day("CheckOut"), rate: z.preprocess(empty, z.nullable(f.positive("Rate"))), pax: f.booking.shape.pax,
 });
 export const uploadBookingsAction = hotelAction([["Reservation", "add"]], csv, async (ctx, i) => {
   const list = rows(i.csv, ["Customer Name", "CheckIn", "CheckOut", "Category"], 500).map((r, n) => check(n, bookingRow, {

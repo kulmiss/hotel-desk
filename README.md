@@ -33,6 +33,24 @@ new `.env` later: the database keeps the first `DB_PASSWORD`.
 | `docker compose logs app` | Shows what went wrong |
 | `docker compose down -v` | Removes the system **and deletes all its data** |
 
+### Backup
+
+This saves everything (hotels, bookings, money, photos and usernames) in one file. The file has guests' private details,
+so keep it in a safe place, on another computer or disk too.
+
+```bash
+docker compose exec -T db pg_dump -U hotel -Fc hotel_desk > hotel-$(date +%F).dump
+```
+
+To bring a backup back, use your own file name. **It replaces everything that is in the system now.** On a new computer, do
+the setup above first.
+
+```bash
+docker compose stop app
+docker compose exec -T db pg_restore -U hotel -d hotel_desk --clean --if-exists < hotel-2026-12-30.dump
+docker compose up -d --wait
+```
+
 If port 3000 is taken, add a line `PORT=3001` to `.env`.
 
 ## Run it without Docker

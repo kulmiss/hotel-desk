@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { addPaymentAction, createManyAction, getBookingAction, outOfOrderAction, unpaidAction } from "@/actions/hotel";
 import { attempt, useUI, type FieldDef } from "@/components/ui";
@@ -38,6 +39,10 @@ export const paymentFields: FieldDef[] = [
 
 export function HotelProvider({ hotel, username, permissions, types, children }: { hotel: HotelInfo; username: string; permissions: Permissions; types: RoomType[]; children: ReactNode }) {
   const { say, form } = useUI(), [windows, setWindows] = useState<(Window & { key: number })[]>([]), [version, setVersion] = useState(0), next = useRef(0);
+
+  // the browser's Back button closes the windows of the page it leaves
+  const path = usePathname(), [shownOn, setShownOn] = useState(path);
+  if (path !== shownOn) { setShownOn(path); setWindows([]); }
 
   const ui = useMemo<HotelUI>(() => {
     const open = (w: Window) => setWindows((list) => [...list, { ...w, key: ++next.current }]);

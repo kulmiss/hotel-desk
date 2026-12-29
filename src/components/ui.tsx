@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Result } from "@/lib/result";
 
@@ -109,6 +110,9 @@ export const useSay = () => useUI().say;
 export function UIProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null), [forms, setForms] = useState<{ id: number; spec: FormSpec }[]>([]);
   const next = useRef(0), box = useRef<HTMLDivElement>(null);
+  // the browser's Back button closes the windows of the page it leaves
+  const path = usePathname(), [shownOn, setShownOn] = useState(path);
+  if (path !== shownOn) { setShownOn(path); setForms([]); }
   const say = useCallback((text: string) => setToast({ text, n: ++next.current }), []);
   const form = useCallback((spec: FormSpec) => setForms((f) => [...f, { id: ++next.current, spec }]), []);
   useEffect(() => {

@@ -48,6 +48,9 @@ export async function signIn(usernameInput: string, password: string, remember: 
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + (remember ? 30 * 24 : 12) * HOUR);
   await db().begin(async (tx) => {
+    // the password may have been reset while the old one was being checked
+    const [same] = await tx`select 1 from users where id = ${u.id} and password_hash = ${u.passwordHash} for share`;
+    if (!same) throw new UserError("Wrong username or password");
     await tx`delete from login_failures where username = ${username}`;
     await tx`delete from sessions where expires_at < now()`;
     await tx`insert into sessions ${tx({ tokenHash: hashToken(token), userId: u.id, expiresAt })}`;

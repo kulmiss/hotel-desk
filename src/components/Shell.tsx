@@ -20,8 +20,10 @@ export function Shell({ place, me, groups, visiting, children }: {
   useEffect(() => {
     if (!user) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setUser(false);
+    const away = (e: PointerEvent) => !(e.target as Element).closest?.("[data-account]") && setUser(false);
     addEventListener("keydown", esc);
-    return () => removeEventListener("keydown", esc);
+    addEventListener("pointerdown", away);
+    return () => { removeEventListener("keydown", esc); removeEventListener("pointerdown", away); };
   }, [user]);
   const changePassword = () => {
     setUser(false);
@@ -61,12 +63,12 @@ export function Shell({ place, me, groups, visiting, children }: {
           <button type="button" className="tb" aria-label="Menu" onClick={toggle}><Icon name="menu" size={19} /></button>
           <span style={{ flex: 1 }} />
           <button type="button" className="tb" aria-label="Notifications" onClick={() => say("No new notifications")}><Icon name="bell" size={19} /></button>
-          <button type="button" className="tb" aria-label="Account" aria-expanded={user} onClick={() => setUser(!user)}>
+          <button type="button" className="tb" data-account aria-label="Account" aria-expanded={user} onClick={() => setUser(!user)}>
             <span aria-hidden="true" style={{ width: 25, height: 25, borderRadius: "50%", background: "#fff", color: "#222", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700 }}>{place.name[0]}</span>
             <span className="uname">{place.name}</span>
           </button>
           {user && (
-            <div style={{ position: "absolute", right: 8, top: 50, zIndex: 12, width: 290, maxWidth: "calc(100vw - 16px)", background: "#fff", color: "#222", boxShadow: "0 4px 16px rgba(0,0,0,.35)" }}>
+            <div data-account style={{ position: "absolute", right: 8, top: 50, zIndex: 12, width: 290, maxWidth: "calc(100vw - 16px)", background: "#fff", color: "#222", boxShadow: "0 4px 16px rgba(0,0,0,.35)" }}>
               <div style={{ padding: 18, textAlign: "center", background: "#14713c", color: "#fff" }}><strong style={{ fontSize: 18 }}>{place.name}</strong><div>Logged in as {me.username}</div><div>{me.role}</div></div>
               <div className="row between" style={{ padding: 10 }}>
                 <button type="button" className="btn lite" onClick={changePassword}>Change Password</button>

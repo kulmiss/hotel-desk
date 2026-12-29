@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Counts, DayPicker, Legend, QuickButtons, useLiveRefresh } from "@/components/hotel/bits";
 import { useHotel } from "@/components/hotel/HotelProvider";
 import { useUI } from "@/components/ui";
-import { addDays } from "@/lib/dates";
 import { allRooms, countRooms, maintenanceOn, stayOn } from "@/lib/occupancy";
 import { floorOf } from "@/lib/rooms";
 import { COLOURS, lookOf, type Booking, type Look, type Maintenance, type RoomType } from "@/lib/types";
@@ -22,7 +21,7 @@ export function RoomsView({ day, today, types, bookings, maintenance }: { day: s
       <div className="ph"><h1 className="h1">Rooms View</h1><Counts c={count(all.map((r) => r.id))} /></div>
       <div style={{ background: "#fff", boxShadow: "0 1px 4px rgba(0,0,0,.2)" }}>
         <div className="row between" style={{ padding: "6px 9px" }}><Legend />
-          <div className="row"><button type="button" className={floors ? "btn on" : "btn"} aria-pressed={floors} onClick={() => setFloors(!floors)}>Floor View</button><QuickButtons /><DayPicker day={day} go={(d) => router.push(`${path}?date=${d}`, { scroll: false })} step={(n) => addDays(day, n)} /></div>
+          <div className="row"><button type="button" className={floors ? "btn on" : "btn"} aria-pressed={floors} onClick={() => setFloors(!floors)}>Floor View</button><QuickButtons /><DayPicker day={day} go={(d) => router.push(`${path}?date=${d}`, { scroll: false })} /></div>
         </div>
         {!all.length && <p style={{ margin: 0, padding: 26, textAlign: "center" }}>No rooms yet. Add them in Room Types.</p>}
         {groups.map((g) => {

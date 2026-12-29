@@ -33,7 +33,7 @@ export function ExpenseButtons({ rows }: { rows: MoneyRow[] }) {
   );
 }
 export function MoneyTable({ rows }: { rows: MoneyRow[] }) {
-  const h = useHotel(), c = h.hotel.currency, receipts = h.can("Reservation") || h.can("Reports");
+  const h = useHotel(), c = h.hotel.currency, receipts = h.can("Payments") && (h.can("Reservation") || h.can("Reports"));
   return (
     <DataTable title="Expenses" size={20} rows={rows} rowKey={(r) => r.id} columns={[
       { label: "Date", value: (r) => r.at, show: (r) => showTime(r.at, h.hotel.timeZone) }, { label: "POS", value: (r) => r.pos, pick: true }, { label: "Guests", value: (r) => r.guest }, { label: "Room No.", value: (r) => r.roomNo, show: (r) => String(r.roomNo ?? "") },

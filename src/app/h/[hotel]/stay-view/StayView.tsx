@@ -13,6 +13,9 @@ import { COLOURS, lookOf, type Booking, type Maintenance, type RoomType } from "
 
 const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** When a guest left late, or on the arrival day, two bars can meet. The shorter one is drawn on top, so both can be clicked. */
+const longestFirst = (list: Booking[]) => [...list].sort((a, b) => daysBetween(b.checkIn, b.checkOut) - daysBetween(a.checkIn, a.checkOut));
+
 export function useMaintenanceInfo() {
   const h = useHotel(), { say, form } = useUI();
   return (m: Maintenance) => {
@@ -30,9 +33,9 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
   const list = Array.from({ length: days }, (_, i) => addDays(start, i)), ids = allRooms(types).map((r) => r.id), grid = `repeat(${days}, minmax(0, 1fr))`, words = q.trim().toLowerCase(), add = h.can("Reservation", "add");
   const row = { display: "grid", gridTemplateColumns: "126px minmax(0, 1fr)" };
 
-  /** Bars run from noon to noon, so one guest can leave and the next arrive on the same day. */
+  /** Bars run from noon to noon, so one guest can leave and the next arrive on the same day. A guest who left on the arrival day gets half a day. */
   const place = (from: string, to: string, half = 0.5) => {
-    const a = daysBetween(start, from) + half, z = daysBetween(start, to) + half, left = Math.max(0, a), right = Math.min(days, z);
+    const a = daysBetween(start, from) + half, z = Math.max(a + 0.5, daysBetween(start, to) + half), left = Math.max(0, a), right = Math.min(days, z);
     return right > left ? { left: `${(left / days) * 100}%`, width: `${((right - left) / days) * 100}%` } : null;
   };
   return (
@@ -48,7 +51,7 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
           <button type="button" className="sm" aria-label="Refresh" title="Refresh" onClick={() => { setQ(""); go(today); router.refresh(); say("Stay View is up to date"); }}><Icon name="refresh" size={17} /></button>
           <button type="button" className="sm" aria-label="Search" title="Search" aria-pressed={find} onClick={() => { setFind(!find); setQ(""); }}><Icon name="search" size={17} /></button>
           {find && <input className="in" type="search" aria-label="Search guest or room" placeholder="Guest or room" value={q} autoFocus onChange={(e) => setQ(e.target.value)} style={{ width: 150 }} />}
-          <QuickButtons /><DayPicker day={start} go={go} step={(n) => addDays(start, n)} />
+          <QuickButtons /><DayPicker day={start} go={go} />
         </div>
       </div>
       <div style={{ overflowX: "auto", background: "#fff" }}><div style={{ minWidth: days === 7 ? 760 : 1240 }}>
@@ -68,9 +71,9 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
                       const label = `New Reservation, room ${r.number}, ${showDay(d)}`, taken = !!stayOn(bookings, r.id, d, today) || !!maintenanceOn(maintenance, r.id, d);
                       return <button key={d} type="button" className="cell" aria-label={label} title={add ? label : undefined} disabled={!add} onClick={() => (taken ? say(`Room ${r.number} is not available on ${showDay(d)}`) : h.newBooking({ roomId: r.id, checkIn: d }))} />;
                     })}
-                    {bookings.filter((b) => b.roomId === r.id).map((b) => {
+                    {longestFirst(bookings.filter((b) => b.roomId === r.id)).map((b) => {
                       // a guest who is late to leave is drawn until today
-                      const late = b.status === "Checked in" && b.checkOut < today, p = place(b.checkIn, late ? today : b.checkOut > b.checkIn ? b.checkOut : addDays(b.checkIn, 1), 0.5);
+                      const late = b.status === "Checked in" && b.checkOut < today, p = place(b.checkIn, late ? today : b.checkOut, 0.5);
                       if (!p) return null;
                       const look = lookOf(b, today), owes = b.status === "Checked in" && b.balance > 0;
                       return <button key={b.id} type="button" className="bar" onClick={() => h.openBooking(b.id)} title={`${b.guestName}, ${look}, ${showDay(b.checkIn)} to ${showDay(b.checkOut)}, Balance ${money(b.balance, h.hotel.currency)}`}

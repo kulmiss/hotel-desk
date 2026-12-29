@@ -1,11 +1,17 @@
 "use client";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { signInAction } from "@/actions/auth";
 
 export function LoginForm() {
   const [state, action, busy] = useActionState(signInAction, { error: "" }), [username, setUsername] = useState("");
+  // with "action" alone, a wrong password would also untick Remember Me
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const typed = new FormData(e.currentTarget);
+    startTransition(() => action(typed));
+  };
   return (
-    <form className="card stack" action={action} style={{ padding: 20 }}>
+    <form className="card stack" action={action} onSubmit={submit} style={{ padding: 20 }}>
       <p style={{ margin: 0, textAlign: "center" }}>Sign in to start your session</p>
       <label className="fl">Username<input className="in" name="username" autoComplete="username" autoCapitalize="none" required value={username} onChange={(e) => setUsername(e.target.value)} /></label>
       <label className="fl">Password<input className="in" name="password" type="password" autoComplete="current-password" required /></label>

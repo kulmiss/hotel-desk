@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { addDays, isDay } from "@/lib/dates";
 import { COLOURS, type Look } from "@/lib/types";
 import type { Counts as RoomCounts } from "@/lib/occupancy";
 import { useHotel } from "./HotelProvider";
@@ -21,13 +22,17 @@ export function QuickButtons() {
     </>
   );
 }
-export const DayPicker = ({ day, go, step }: { day: string; go: (d: string) => void; step: (n: number) => string }) => (
-  <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-    <button type="button" className="ar" aria-label="Previous day" onClick={() => go(step(-1))}>‹</button>
-    <input className="in" aria-label="Date" type="date" value={day} onChange={(e) => e.target.value && go(e.target.value)} style={{ width: 150 }} />
-    <button type="button" className="ar" aria-label="Next day" onClick={() => go(step(1))}>›</button>
-  </div>
-);
+export function DayPicker({ day, go }: { day: string; go: (d: string) => void }) {
+  // keeps a half-typed date, and counts every quick click on the arrows, while the page still loads
+  const [typed, setTyped] = useState(day), [shown, setShown] = useState(day);
+  if (day !== shown) { setShown(day); setTyped(day); }
+  const to = (d: string) => { setTyped(d); if (isDay(d)) go(d); }, step = (n: number) => to(addDays(isDay(typed) ? typed : day, n));
+  return <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+    <button type="button" className="ar" aria-label="Previous day" onClick={() => step(-1)}>‹</button>
+    <input className="in" aria-label="Date" type="date" value={typed} onChange={(e) => to(e.target.value)} style={{ width: 150 }} />
+    <button type="button" className="ar" aria-label="Next day" onClick={() => step(1)}>›</button>
+  </div>;
+}
 
 /** Several people work at the same desk, so the calendar shows their changes within a minute. */
 export function useLiveRefresh() {

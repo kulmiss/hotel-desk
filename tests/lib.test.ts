@@ -41,6 +41,11 @@ describe("room numbers", () => {
 });
 
 describe("csv", () => {
+  it("reads what Excel and old Macs write", () => {
+    for (const t of ["Name,Phone\rAbel,1\r", "Name;Phone\r\nAbel;1", "Name\tPhone\nAbel\t1", "\uFEFFName,Phone\nAbel,1"]) expect(csvRecords(t)).toEqual([{ name: "Abel", phone: "1" }]);
+    expect(csvRecords("Name,Phone\nA;B,1")).toEqual([{ name: "A;B", phone: "1" }]);
+    expect(() => csvRecords('Name,Phone\n"Abel,1\nSara,2')).toThrow("never closed");
+  });
   it("survives commas, quotes and new lines", () => {
     const rows = [["Name", "Note"], ['Abel "A", Jr', "two\nlines"]];
     expect(parseCsv(toCsv(rows))).toEqual(rows);
@@ -86,8 +91,9 @@ describe("duplicates", () => {
 });
 
 describe("analytics", () => {
+  let room = 0;
   const stay = (more: Partial<StayFact>): StayFact => ({
-    id: "1", status: "Checked out", checkIn: "2027-01-30", checkOut: "2027-02-02", nights: 3, rate: 1000, segment: "Walk-in", mealPlan: "CP",
+    id: "1", roomId: String(++room), status: "Checked out", checkIn: "2027-01-30", checkOut: "2027-02-02", nights: 3, rate: 1000, segment: "Walk-in", mealPlan: "CP",
     paymentMode: "Pay at Hotel", bookedAt: "2027-01-28T09:00:00Z", complimentary: false, checkedInAt: null, ...more,
   });
   const r = { from: "2027-01-01", to: "2027-02-28", mode: "Monthly", by: "Checkout Date", timeZone: "UTC" } as const;

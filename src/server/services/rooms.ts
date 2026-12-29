@@ -27,7 +27,8 @@ export const freeRooms = (tx: Tx, from: string, to: string, o: { typeId?: string
   select r.id, r.number, r.room_type_id, t.name as room_type from rooms r join room_types t on t.id = r.room_type_id
   where r.active ${o.typeId ? tx`and r.room_type_id = ${o.typeId}` : tx``}
     and not exists (select 1 from bookings b where b.room_id = r.id and b.status in ('Assigned', 'Checked in')
-      and b.check_in < ${to} and b.check_out > ${from} ${o.skipBooking ? tx`and b.id <> ${o.skipBooking}` : tx``})
+      and b.check_in < ${to} and (b.check_out > ${from} or (b.status = 'Checked in'
+        and (select (now() at time zone time_zone)::date from hotels where id = b.hotel_id) > ${o.since ?? from})) ${o.skipBooking ? tx`and b.id <> ${o.skipBooking}` : tx``})
     and not exists (select 1 from bookings b where b.room_id = r.id and b.status = 'Checked out'
       and b.check_in < ${to} and b.check_out > ${o.since ?? from})
     and not exists (select 1 from maintenance m where m.room_id = r.id and m.from_date < ${to} and m.to_date > ${o.since ?? from})
