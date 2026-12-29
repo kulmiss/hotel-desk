@@ -210,6 +210,16 @@ test("Nights can be emptied and typed again, an empty Rate is refused, and a los
   for (const url of ["/reservation?by=toString", "/analytics/trends?by=constructor", "/guests?q=%00", "/logs?folio=%00"]) expect((await page.goto(HOTEL + url))!.status(), url).toBe(200);
 });
 
+test("the Back button closes the windows of the page it leaves", async () => {
+  await page.goto(HOTEL + "/dashboard");
+  await page.getByRole("link", { name: "Reservation" }).click();
+  await button("Create Reservation").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(/dashboard/);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
 test("files: upload bookings, then Excel, PDF and Download", async () => {
   await page.goto(HOTEL + "/reservation");
   const csv = (room: string) => ({ name: "bookings.csv", mimeType: "text/csv", buffer: Buffer.from(`Customer Name,CheckIn,CheckOut,Category,Room No.,Rate\n"Bekele, Dawit",${today},${day(1)},Single Room,101,\nLiya Worku,${today},${day(2)},Double Room,${room},60\n`) });
