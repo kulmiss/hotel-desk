@@ -3,6 +3,9 @@ import { EXPENSE_CATEGORIES, GENDERS, ID_TYPES, MEAL_PLANS, PAYMENT_MODES, PAYME
 import { addDays, dayIn, isDay } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 
+// the words people see for every rule below that has no message of its own
+z.config({ customError: (i) => (i.code === "too_big" ? "This text is too long" : i.code === "invalid_type" || i.code === "invalid_value" ? "Something in the form is missing or not valid" : undefined) });
+
 export const id = z.uuid("Choose from the list");
 export const text = z.string().max(500, "This text is too long");
 export const day = (label = "Date") => z.string().refine(isDay, `${label} is not a valid date`);
