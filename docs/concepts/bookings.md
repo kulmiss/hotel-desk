@@ -15,12 +15,14 @@ The rules are in `src/server/services/bookings.ts` and `payments.ts`.
 ## Rules
 
 - A stay is 1 to 365 nights.
-- A guest can check in only from the check-in date, and only when nobody else is still checked in to that room.
+- A guest can check in from the check-in date until the check-out date (someone may arrive after midnight), and only when nobody else is still checked in to that room.
 - The balance must be paid before check-out.
 - Leaving early frees the room, but the booked nights stay on the invoice.
 - Leaving late adds every extra night to the bill at the same rate, by the hotel's own calendar. Leaving later on the Check-Out Date itself costs nothing extra.
 - While a guest is checked in, the room and the check-in date are fixed. **Exchange Room** moves them.
 - A booking can be marked No Show only from its check-in date.
+
+An edit window that was opened before someone else changed the dates, room or rate cannot be saved. It has to be opened again.
 
 Two people can work at the same moment. A service locks the booking or room it changes, and the database refuses a double booking even if a check was missed.
 
