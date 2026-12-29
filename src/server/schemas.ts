@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { EXPENSE_CATEGORIES, GENDERS, ID_TYPES, MEAL_PLANS, PAYMENT_MODES, PAYMENT_TYPES, SEGMENTS, SERVICES } from "@/config/app";
-import { isDay } from "@/lib/dates";
+import { addDays, dayIn, isDay } from "@/lib/dates";
 import { round2 } from "@/lib/money";
 
 export const id = z.uuid("Choose from the list");
@@ -13,7 +13,7 @@ export const amount = (label = "Amount") => z.preprocess(filled, z.coerce.number
 export const positive = (label = "Amount") => amount(label).refine((n) => n > 0, enter(label));
 const count = (label: string, max: number) => z.coerce.number(`Enter ${label}`).int(`${label} must be a whole number`).min(1, `Enter ${label}`).max(max, `${label} can be at most ${max}`);
 
-const optionalDay = z.union([z.literal("").transform(() => null), z.null(), day("Date of Birth")]);
+const optionalDay = z.union([z.literal("").transform(() => null), z.null(), day("Date of Birth").refine((d) => d <= addDays(dayIn("UTC"), 1), "Date of Birth is in the future")]);
 export const guest = z.object({
   name: z.string().max(120, "Name is too long"), phone: z.string().max(40, "Phone is too long"),
   email: z.union([z.literal(""), z.email("Email is not valid")]), dateOfBirth: optionalDay, gender: z.enum(GENDERS), vip: z.boolean(),

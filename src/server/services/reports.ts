@@ -97,13 +97,15 @@ export const dashboard = (ctx: HotelContext) => inHotel(ctx, async (tx) => {
 
 /** The bookings behind the Analytics charts. The arithmetic is in lib/analytics.ts. */
 export const analyticsFacts = (ctx: HotelContext, i: { from: string; to: string; by: DateFilter }) => inHotel(ctx, async (tx) => {
-  const cols = tx`id, status, check_in, check_out, nights, rate, segment, meal_plan, payment_mode, booked_at, complimentary, checked_in_at`;
+  // a guest who is late to leave used the nights until today
+  const out = tx`case when status = 'Checked in' then greatest(check_out, ${today(ctx)}::date) else check_out end`;
+  const cols = tx`id, status, check_in, ${out} as check_out, nights, rate, segment, meal_plan, payment_mode, booked_at, complimentary, checked_in_at`;
   const [{ rooms }] = await tx<{ rooms: number }[]>`select count(*)::int as rooms from rooms where active`;
   return {
     rooms,
     // stays that touch the period, for occupancy
-    stays: await tx<StayFact[]>`select ${cols} from booking_rows where status in ('Checked in', 'Checked out') and check_in <= ${i.to} and check_out > ${i.from}`,
+    stays: await tx<StayFact[]>`select ${cols} from booking_rows where status in ('Checked in', 'Checked out') and check_in <= ${i.to} and ${out} > ${i.from}`,
     // bookings whose chosen date falls in the period, for everything else
-    bookings: await tx<StayFact[]>`select ${cols} from booking_rows where ${dateFilter(tx, ctx, i.by, i.from, i.to)}`,
+    bookings: await tx<StayFact[]>`select id, status, check_in, check_out, nights, rate, segment, meal_plan, payment_mode, booked_at, complimentary, checked_in_at from booking_rows where ${dateFilter(tx, ctx, i.by, i.from, i.to)}`,
   };
 });

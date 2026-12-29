@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { performance, trends } from "@/lib/analytics";
 import * as admin from "@/server/services/superadmin";
 import * as auth from "@/server/services/auth";
 import * as bookings from "@/server/services/bookings";
@@ -93,7 +94,27 @@ describe("money", () => {
   });
 });
 
+it("a guest who arrives after midnight can check in for the night that already started", async () => {
+  const h = await newHotel(), id = await h.book(101, -1, 0);
+  await bookings.checkIn(h.ctx, id);
+  expect(await h.get(id)).toMatchObject({ status: "Checked in", nights: 1, total: 1000 });
+});
+
 describe("leaving late", () => {
+  it("the late nights are shown as used, and nobody else gets them", async () => {
+    const h = await newHotel(), id = await h.book(101, -3, 1, { name: "Late Guest" });
+    await bookings.checkIn(h.ctx, id);
+    await bookings.editBooking(h.ctx, id, h.stay(101, -3, -2, { name: "Late Guest" }));
+    expect(names(await reports.report(h.ctx, { kind: "Room Status Report", from: h.day(-1), to: h.day(-1), ...all }))).toEqual(["Late Guest"]);
+    const range = { from: h.day(-3), to: h.today, mode: "Daily", by: "Checkin Date", timeZone: h.hotel.timeZone } as const;
+    expect(performance(await reports.analyticsFacts(h.ctx, range), range).occupancy).toEqual([25, 25, 25, 0]);
+    await refused(h.book(101, -1, 1), "Room 101 is not available");
+    // the room can be booked for tonight, but a group gets the empty rooms first
+    await bookings.createMany(h.ctx, { kind: "Groups", name: "Tour", phone: "", roomTypeId: h.types[0].id, rooms: 2, checkIn: h.today, checkOut: h.day(1) });
+    const group = await bookings.listBookings(h.ctx, { from: h.today, to: h.today, by: "Checkin Date", cancelled: false });
+    expect(group.map((b) => b.roomNo).sort()).toEqual([102, 103]);
+    await h.book(101, 0, 1);
+  });
   it("every extra night is on the bill, and must be paid at check-out", async () => {
     const h = await newHotel(), id = await lateGuest(h);
     // booked one night, used two
@@ -136,6 +157,13 @@ describe("guests", () => {
     expect(await guests.removeDuplicates(h.ctx)).toBe(1);
     expect(await guests.listGuests(h.ctx, "vip twice")).toMatchObject([{ vip: true, stays: 2 }]);
   });
+});
+
+it("Trend Analysis stays fast with many bookings", () => {
+  const b = { id: "1", status: "Checked out", checkIn: "2026-05-01", checkOut: "2026-05-03", nights: 2, rate: 10, segment: "Phone", mealPlan: "CP", paymentMode: "Prepaid", bookedAt: "2026-05-01T09:00:00Z", complimentary: false, checkedInAt: null } as const;
+  const start = Date.now(), range = { from: "2023-01-01", to: "2026-12-31", mode: "Monthly", by: "Booking Date", timeZone: "Africa/Nairobi" } as const;
+  trends({ rooms: 9, stays: [], bookings: Array.from({ length: 60_000 }, () => b) }, range, { mealPlans: ["CP"], paymentModes: ["Prepaid"] });
+  expect(Date.now() - start).toBeLessThan(5000);
 });
 
 describe("signing in", () => {

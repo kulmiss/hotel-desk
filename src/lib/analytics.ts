@@ -1,5 +1,5 @@
 import { addDays, dayIn, daysBetween, hourIn, monthName, shortDay, weekday } from "./dates";
-import { round2, sum } from "./money";
+import { round2 } from "./money";
 import type { Booking } from "./types";
 
 export type StayFact = Pick<Booking, "id" | "status" | "checkIn" | "checkOut" | "nights" | "rate" | "segment" | "mealPlan" | "paymentMode" | "bookedAt" | "complimentary" | "checkedInAt">;
@@ -65,16 +65,16 @@ export function trends(f: Facts, r: Range, lists: { mealPlans: readonly string[]
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) open[dow(d)] += f.rooms;
   for (const b of f.stays) for (const d of nightsOf(b)) if (d >= r.from && d <= r.to) sold[dow(d)]++;
   const lastMinute = kept.filter((b) => bookedOn(b) >= b.checkIn), hours = Array.from({ length: 12 }, (_, i) => String(i * 2));
+  // one walk over the bookings, not one for every month
+  const made = new Map<string, number>(), lost = new Map<string, number>(), more = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const b of f.bookings) { const k = filterDay(b, r).slice(0, 7); more(made, k); if (b.status === "Cancelled") more(lost, k); }
   const months = periods({ ...r, mode: "Monthly" }), rates = [...new Set(kept.filter((b) => !b.complimentary).map((b) => b.rate))].sort((a, b) => a - b);
   return {
     lead: chart(LEAD.map((l) => l[0]), kept.map((b) => LEAD.find((l) => Math.max(0, daysBetween(bookedOn(b), b.checkIn)) <= l[1])![0])),
     stay: chart(["1", "2", "3", "4", "5", "6", "7+"], kept.map((b) => (b.nights >= 7 ? "7+" : String(b.nights)))),
     weekday: { labels: days, occupancy: sold.map((n, i) => (open[i] ? round2((n / open[i]) * 100) : 0)), bookings: share(kept.map((b) => days[dow(b.checkIn)]), days) },
     lastMinute: chart(hours, lastMinute.map((b) => String(Math.floor(hourIn(r.timeZone, b.bookedAt) / 2) * 2))),
-    cancelled: { labels: months.map((m) => m.label), values: months.map((m) => {
-      const all = f.bookings.filter((b) => filterDay(b, r).slice(0, 7) === m.key);
-      return all.length ? round2((sum(all, (b) => +(b.status === "Cancelled")) / all.length) * 100) : 0;
-    }) },
+    cancelled: { labels: months.map((m) => m.label), values: months.map((m) => (made.has(m.key) ? round2(((lost.get(m.key) ?? 0) / made.get(m.key)!) * 100) : 0)) },
     rates: chart(rates.slice(0, 15).map(String), kept.filter((b) => !b.complimentary).map((b) => String(b.rate))),
     meal: chart([...lists.mealPlans], kept.map((b) => b.mealPlan)),
     mode: chart([...lists.paymentModes], kept.map((b) => b.paymentMode)),

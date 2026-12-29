@@ -6,7 +6,7 @@ type Stay = Pick<Booking, "roomId" | "status" | "checkIn" | "checkOut" | "compli
 export function stayOn<T extends Stay>(bookings: T[], roomId: string, day: string, today: string): T | undefined {
   const here = bookings.filter((b) => b.roomId === roomId && (
     (["Assigned", "Checked in", "Checked out"].includes(b.status) && b.checkIn <= day && b.checkOut > day) ||
-    (b.status === "Checked in" && day === today && b.checkOut <= day)));
+    (b.status === "Checked in" && day <= today && b.checkIn <= day && b.checkOut <= day)));
   return here.find((b) => b.status === "Checked in") ?? here.find((b) => b.status === "Checked out") ?? here[0];
 }
 export const maintenanceOn = (list: Maintenance[], roomId: string, day: string) =>
