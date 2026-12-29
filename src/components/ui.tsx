@@ -1,6 +1,6 @@
 "use client";
-import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { unstable_isUnrecognizedActionError as isOldPage, usePathname } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Result } from "@/lib/result";
 
 // ----- one form field
@@ -44,7 +44,8 @@ export function Dialog({ label, onClose, children, width = 600, light, className
   label: string; onClose: () => void; children: ReactNode; width?: number; light?: boolean; className?: string; outside?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  // closing it before it leaves the page gives the focus back to the button that opened it
+  useLayoutEffect(() => { const d = ref.current!; d.showModal(); return () => d.close(); }, []);
   return (
     <dialog ref={ref} className={`veil${light ? " light" : ""}`} aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onMouseDown={(e) => { if (outside && e.target === e.currentTarget) onClose(); }}>
@@ -95,7 +96,8 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
 export async function attempt<T>(work: () => Promise<Result<T>> | Result<T>): Promise<Result<T>> {
   try {
     return await work();
-  } catch {
+  } catch (e) {
+    if (isOldPage(e)) return { ok: false, error: "The system was updated. Reload this page and try again" };
     return { ok: false, error: "Could not reach the server. Check the internet and try again" };
   }
 }
