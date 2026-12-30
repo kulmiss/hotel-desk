@@ -5,6 +5,7 @@ import * as admin from "@/server/services/superadmin";
 import * as auth from "@/server/services/auth";
 import * as bookings from "@/server/services/bookings";
 import * as guests from "@/server/services/guests";
+import * as payments from "@/server/services/payments";
 import * as reports from "@/server/services/reports";
 import * as rooms from "@/server/services/rooms";
 import { cash, newHotel, PASSWORD, refused, type TestHotel } from "./helpers";
@@ -231,10 +232,15 @@ it("Bill To follows a corrected name, but not when someone else pays", async () 
   const h = await newHotel(), id = await h.book(101, 0, 2, { name: "Mohmed" });
   const other = await h.book(102, 0, 2, { name: "Hana", billTo: "Red Cross" });
   const edit = (b: string, name: string, billTo: string) => bookings.editBooking(h.ctx, b, { ...h.stay(b === id ? 101 : 102, 0, 2), guest: bookings.blankGuest(name), billTo });
+  await payments.addPayment(h.ctx, id, cash(100));
   await edit(id, "Mohamed", "Mohmed");
   expect(await h.get(id)).toMatchObject({ guestName: "Mohamed", billTo: "Mohamed" });
   await guests.saveGuest(h.ctx, (await h.get(id)).guestId, { name: "Mohamed Ali" });
   expect(await h.get(id)).toMatchObject({ guestName: "Mohamed Ali", billTo: "Mohamed Ali" });
+  // the money lists show the corrected name too
+  const days = { from: h.today, to: h.today };
+  expect((await payments.listMoney(h.ctx, { ...days, kind: "All", type: "All" })).map((p) => p.guest)).toEqual(["Mohamed Ali"]);
+  expect(await reports.report(h.ctx, { ...days, kind: "Income Report", status: "All", q: "mohamed" })).toMatchObject({ rows: [{ payer: "Mohamed Ali", amount: 100 }] });
   await edit(other, "Hanna", "Red Cross");
   await guests.saveGuest(h.ctx, (await h.get(other)).guestId, { name: "Hanna B" });
   expect(await h.get(other)).toMatchObject({ guestName: "Hanna B", billTo: "Red Cross" });
