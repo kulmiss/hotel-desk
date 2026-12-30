@@ -13,5 +13,6 @@ export const metadata: Metadata = { title: { default: APP_NAME, template: `%s | 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  return <html lang="en"><body><UIProvider>{children}</UIProvider></body></html>;
+  // a page translated by the browser keeps showing old numbers after a change, and the system is English only
+  return <html lang="en" translate="no" className="notranslate"><body><UIProvider>{children}</UIProvider></body></html>;
 }

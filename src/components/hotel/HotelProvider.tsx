@@ -21,7 +21,7 @@ type Window =
   | { k: "document"; title: DocumentTitle; detail: BookingDetail } | { k: "logs"; id: string } | { k: "stays"; id: string; name: string };
 
 type HotelUI = {
-  hotel: HotelInfo; username: string; types: RoomType[]; can: (m: Module, a?: Action) => boolean; today: () => string;
+  hotel: HotelInfo; username: string; types: RoomType[]; can: (m: Module, a?: Action) => boolean; today: () => string; now: () => Date;
   /** Goes up after every change, so open windows load their booking again. */
   version: number; changed: () => void;
   openBooking: (id: string) => void; editBooking: (id: string, tab?: EditorTab) => void; newBooking: (p?: Preset) => void;
@@ -37,8 +37,11 @@ export const paymentFields: FieldDef[] = [
   { key: "details", label: "Payment Details" }, { key: "comments", label: "Comments" },
 ];
 
-export function HotelProvider({ hotel, username, permissions, types, children }: { hotel: HotelInfo; username: string; permissions: Permissions; types: RoomType[]; children: ReactNode }) {
+export function HotelProvider({ hotel, serverTime, username, permissions, types, children }: { hotel: HotelInfo; serverTime: number; username: string; permissions: Permissions; types: RoomType[]; children: ReactNode }) {
   const { say, form } = useUI(), [windows, setWindows] = useState<(Window & { key: number })[]>([]), [version, setVersion] = useState(0), next = useRef(0);
+
+  // the clock of a reception computer can be wrong, so the day comes from the server
+  const [ahead] = useState(() => serverTime - Date.now());
 
   // the browser's Back button closes the windows of the page it leaves
   const path = usePathname(), [shownOn, setShownOn] = useState(path);
@@ -46,14 +49,14 @@ export function HotelProvider({ hotel, username, permissions, types, children }:
 
   const ui = useMemo<HotelUI>(() => {
     const open = (w: Window) => setWindows((list) => [...list, { ...w, key: ++next.current }]);
-    const today = () => dayIn(hotel.timeZone), changed = () => setVersion((v) => v + 1);
+    const now = () => new Date(Date.now() + ahead), today = () => dayIn(hotel.timeZone, now()), changed = () => setVersion((v) => v + 1);
     const ready = () => { if (types.some((t) => t.rooms.length)) return true; say("Add a Room Type first"); return false; };
     const payFor: HotelUI["payFor"] = (b) => (b.balance <= 0 ? say("This booking is fully paid") : form({
       title: "Add Payment", note: `Balance : ${money(b.balance, hotel.currency)}`, fields: paymentFields, values: { type: "Cash", amount: String(b.balance), details: "", comments: "" }, done: changed,
       submit: (v) => addPaymentAction(hotel.slug, { id: b.id, payment: v as Parameters<typeof addPaymentAction>[1]["payment"] }),
     }));
     return {
-      hotel, username, types, today, version, changed, can: (m, a = "view") => allows(permissions, m, a),
+      hotel, username, types, today, now, version, changed, can: (m, a = "view") => allows(permissions, m, a),
       openBooking: (id) => open({ k: "popup", id }), editBooking: (id, tab = "Edit Stay") => open({ k: "editor", id, tab }),
       newBooking: (preset) => { if (ready()) open({ k: "editor", id: null, tab: "Edit Stay", preset }); },
       openDocument: (title, detail) => open({ k: "document", title, detail }),
@@ -93,7 +96,7 @@ export function HotelProvider({ hotel, username, permissions, types, children }:
         });
       },
     };
-  }, [hotel, username, permissions, types, version, say, form]);
+  }, [hotel, ahead, username, permissions, types, version, say, form]);
 
   return (
     <Context.Provider value={ui}>

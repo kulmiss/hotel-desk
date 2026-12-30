@@ -12,7 +12,7 @@ export async function signInAction(_: { error: string }, form: FormData): Promis
     const { token, expiresAt } = await signIn(String(form.get("username") ?? ""), String(form.get("password") ?? ""), remember);
     (await cookies()).set(COOKIE, token, {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/",
-      ...(remember ? { expires: expiresAt } : {}),
+      ...(remember ? { maxAge: Math.round((expiresAt.getTime() - Date.now()) / 1000) } : {}),
     });
     const user = await findSession(token);
     if (user) home = homeOf(user);

@@ -89,7 +89,7 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
         {!ids.length && <p style={{ margin: 0, padding: 26, textAlign: "center" }}>No rooms yet. Add them in Room Types.</p>}
         <div className="top" style={{ ...row, fontSize: 14 }}><div style={{ padding: "7px 5px" }}>Available Rooms</div><div style={{ display: "grid", gridTemplateColumns: grid }}>{list.map((d) => <div key={d} style={{ padding: "7px 2px", textAlign: "center", borderLeft: "1px solid #8a979d" }}>{countRooms(ids, bookings, maintenance, d, today).available}</div>)}</div></div>
       </div></div>
-      <p style={{ margin: 0, textAlign: "right", fontSize: 13 }} suppressHydrationWarning><strong>Date:</strong> {showTime(new Date().toISOString(), h.hotel.timeZone)} | <strong>Hotel ID:</strong> {h.hotel.slug}</p>
+      <p style={{ margin: 0, textAlign: "right", fontSize: 13 }} suppressHydrationWarning><strong>Date:</strong> {showTime(h.now().toISOString(), h.hotel.timeZone)} | <strong>Hotel ID:</strong> {h.hotel.slug}</p>
     </>
   );
 }
