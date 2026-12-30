@@ -106,6 +106,14 @@ describe("roles", () => {
     for (const bad of [{ id: "1 or 1=1" }, {}, null]) expect(await hotelActions.checkInAction(a.hotel.slug, bad as never)).toMatchObject({ ok: false, error: expect.any(String) });
     expect(await hotelActions.addPaymentAction(a.hotel.slug, { id: bookingA, payment: { ...payment, amount: "abc" } })).toMatchObject({ ok: false, error: "Enter an amount" });
     expect(await hotelActions.uploadGuestsAction(a.hotel.slug, { csv: "Name,Phone\nAbel,1\n,2" })).toMatchObject({ ok: false, error: "Row 3: Name is required" });
+    // files that were saved by Excel
+    expect(await hotelActions.uploadGuestsAction(a.hotel.slug, { csv: "Name,Phone\nAbel,2.51911E+11" })).toMatchObject({ ok: false, error: expect.stringContaining("Row 2: Excel shortened the Phone") });
+    const line = (day: string, rate: string) => ({ csv: `Customer Name,CheckIn,CheckOut,Category,Rate\nExcel Guest,${day},2031-01-02,Single,${rate}` });
+    expect(await hotelActions.uploadBookingsAction(a.hotel.slug, line("1/1/2031", "5"))).toMatchObject({ ok: false, error: "Row 2: CheckIn must look like 2026-12-28" });
+    expect(await hotelActions.uploadBookingsAction(a.hotel.slug, line("2031-01-01", '"1,5"'))).toMatchObject({ ok: false });
+    expect(await hotelActions.uploadBookingsAction(a.hotel.slug, line("2031-01-01", '"1,200.50"'))).toMatchObject({ ok: true });
+    const [{ rate }] = await db()<{ rate: number }[]>`select rate from bookings where hotel_id = ${a.hotel.id} and check_in = '2031-01-01'`;
+    expect(rate).toBe(1200.5);
     expect(await hotelActions.uploadBookingsAction(a.hotel.slug, { csv: "Name\nAbel" })).toMatchObject({ ok: false, error: "The file needs these columns: Customer Name, CheckIn, CheckOut, Category" });
   });
 });
