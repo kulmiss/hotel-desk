@@ -16,7 +16,7 @@ export function GuestsTable({ guests, children }: { guests: GuestRow[]; children
   const open = (g: GuestRow) => form({
     title: "Edit Guest", values: { name: g.name, phone: g.phone, email: g.email, idType: g.idType, idNumber: g.idNumber, country: g.country }, done: h.changed,
     fields: [{ key: "name", label: "Name" }, { key: "phone", label: "Phone", kind: "tel" }, { key: "email", label: "Email", kind: "email" }, { key: "idType", label: "Identity", kind: "select", options: ID_TYPES }, { key: "idNumber", label: "ID detail" }, { key: "country", label: "Country" }],
-    submit: (v) => saveGuestAction(slug, { id: g.id, guest: v as Parameters<typeof saveGuestAction>[1]["guest"] }),
+    submit: (v) => saveGuestAction(slug, { id: g.id, guest: Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== g[k as keyof GuestRow])) as Parameters<typeof saveGuestAction>[1]["guest"] }),
   });
   const download = () => saveText(toCsv([["Name", "Phone", "Email", "Identity", "Photo ID", "Country", "City", "Address", "Total Value"], ...guests.map((g) => [g.name, g.phone, g.email, g.idType, g.idNumber, g.country, g.city, g.address, g.totalValue])]), `guests ${h.today()}.csv`);
   return (

@@ -43,12 +43,14 @@ export async function findOrAddGuest(tx: Tx, ctx: HotelContext, g: GuestInput): 
   return row.id;
 }
 
+/** Only the fields in "g" change, so two people can correct the same guest. */
 export async function saveGuest(ctx: HotelContext, id: string, g: Partial<GuestInput>) {
-  if (!g.name?.trim()) throw new UserError("Name is required");
+  if (g.name !== undefined && !g.name.trim()) throw new UserError("Name is required");
+  if (!Object.keys(g).length) return;
   await inHotel(ctx, async (tx) => {
-    const [row] = await tx`update guests set ${tx({ ...g, name: g.name!.trim() })} where id = ${id} returning id`;
+    const [row] = await tx<{ name: string }[]>`update guests set ${tx({ ...g, ...(g.name ? { name: g.name.trim() } : {}) })} where id = ${id} returning name`;
     if (!row) throw new UserError("This guest no longer exists");
-    await logHotel(tx, ctx, "Edit Guest", "", { guestName: g.name!.trim() });
+    await logHotel(tx, ctx, "Edit Guest", "", { guestName: row.name });
   });
 }
 

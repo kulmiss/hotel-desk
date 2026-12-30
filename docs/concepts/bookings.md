@@ -22,7 +22,7 @@ The rules are in `src/server/services/bookings.ts` and `payments.ts`.
 - While a guest is checked in, the room and the check-in date are fixed. **Exchange Room** moves them.
 - A booking can be marked No Show only from its check-in date.
 
-An edit window that was opened before someone else changed the dates, room or rate cannot be saved. It has to be opened again.
+An edit window that was opened before someone else changed the dates, room or rate cannot be saved. It has to be opened again. For the other fields, only what the person changed is saved, so two people keep each other's changes.
 
 Two people can work at the same moment. A service locks the booking or room it changes, and the database refuses a double booking even if a check was missed.
 
