@@ -77,11 +77,11 @@ export const addExpenseAction = hotelAction([["Expenses", "add"]], f.expense, as
 });
 
 // ----- rooms and guests
-export const saveRoomTypeAction = async (slug: string, i: { id: string | null; name: string; rate: string; rooms: string }) =>
+export const saveRoomTypeAction = async (slug: string, i: { id: string | null; name: string; rate: string; rooms: string; seen?: { name: string; rate: number; rooms: string } }) =>
   (i.id ? editRoomType : addRoomType)(slug, i);
-const roomType = z.object({ id: f.id.nullable(), name: z.string().max(80, "Room Type is too long"), rate: f.positive("Rate"), rooms: z.string().max(4000) });
+const roomType = z.object({ id: f.id.nullable(), name: z.string().max(80, "Room Type is too long"), rate: f.positive("Rate"), rooms: z.string().max(4000), seen: z.object({ name: z.string(), rate: z.number(), rooms: z.string() }).optional() });
 const addRoomType = hotelAction([["Room Types", "add"]], roomType, async (ctx, i) => ({ message: `${await rooms.saveRoomType(ctx, null, i)}: saved`, ...none }));
-const editRoomType = hotelAction([["Room Types", "edit"]], roomType, async (ctx, i) => ({ message: `${await rooms.saveRoomType(ctx, i.id, i)}: saved`, ...none }));
+const editRoomType = hotelAction([["Room Types", "edit"]], roomType, async (ctx, i) => ({ message: `${await rooms.saveRoomType(ctx, i.id, i, i.seen)}: saved`, ...none }));
 export const deleteRoomTypeAction = hotelAction([["Room Types", "del"]], byId, async (ctx, i) => ({ message: `${await rooms.deleteRoomType(ctx, i.id)} deleted`, ...none }));
 export const saveGuestAction = hotelAction([["Guests", "edit"]], byId.extend({ guest: f.guest.partial() }), async (ctx, i) => {
   await guests.saveGuest(ctx, i.id, i.guest);

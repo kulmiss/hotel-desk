@@ -13,7 +13,7 @@ export function RoomTypesTable() {
     title: t ? "Edit Room Type" : "Add Room Type", note: "Type a range like 101-110, or numbers with commas.",
     fields: [{ key: "name", label: "Room Type" }, { key: "rate", label: `Rate (${c})`, kind: "number" }, { key: "rooms", label: "Room No.", placeholder: "101-110, 201" }],
     values: t ? { name: t.name, rate: String(t.rate), rooms: numbers(t) } : { name: "", rate: "", rooms: "" },
-    submit: (v) => saveRoomTypeAction(slug, { id: t?.id ?? null, name: String(v.name), rate: String(v.rate), rooms: String(v.rooms) }),
+    submit: (v) => saveRoomTypeAction(slug, { id: t?.id ?? null, name: String(v.name), rate: String(v.rate), rooms: String(v.rooms), ...(t ? { seen: { name: t.name, rate: t.rate, rooms: numbers(t) } } : {}) }),
   });
   return (
     <>

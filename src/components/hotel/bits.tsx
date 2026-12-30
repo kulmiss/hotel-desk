@@ -34,11 +34,14 @@ export function DayPicker({ day, go }: { day: string; go: (d: string) => void })
   </div>;
 }
 
-/** Several people work at the same desk, so the calendar shows their changes within a minute. */
+/** When this page last got everything from the server. Going to another screen does not renew the rooms and rates. */
+let renewed = Date.now();
+/** Several people work at the same desk, so their changes, and a new Rate, show within a minute. */
 export function useLiveRefresh() {
   const router = useRouter();
   useEffect(() => {
-    const go = () => document.visibilityState === "visible" && router.refresh();
+    const go = () => { if (document.visibilityState === "visible") { renewed = Date.now(); router.refresh(); } };
+    if (Date.now() - renewed > 60_000) go();
     const t = setInterval(go, 60_000);
     document.addEventListener("visibilitychange", go);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", go); };

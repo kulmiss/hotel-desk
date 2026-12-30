@@ -1,7 +1,7 @@
 import type { Tx } from "../db";
 import { inHotel, type HotelContext } from "../tenant";
 import { logHotel } from "../log";
-import { parseRooms } from "@/lib/rooms";
+import { parseRooms, showRooms } from "@/lib/rooms";
 import { daysBetween, showDay } from "@/lib/dates";
 import { UserError } from "@/lib/result";
 import type { Maintenance, RoomType } from "@/lib/types";
@@ -43,13 +43,20 @@ export async function takeRoom(tx: Tx, roomId: string, from: string, to: string,
   return free;
 }
 
-export async function saveRoomType(ctx: HotelContext, id: string | null, i: { name: string; rate: number; rooms: string }) {
+/** "seen" is what the window showed when it was opened. */
+export async function saveRoomType(ctx: HotelContext, id: string | null, i: { name: string; rate: number; rooms: string }, seen?: { name: string; rate: number; rooms: string }) {
   const name = i.name.trim(), numbers = parseRooms(i.rooms);
   if (!name) throw new UserError("Room Type is required");
   if (!(i.rate > 0)) throw new UserError("Enter a Rate");
   if (!numbers) throw new UserError("Enter room numbers like 101-110, 201");
   if (numbers.length > 500) throw new UserError("A Room Type can have at most 500 rooms");
   await inHotel(ctx, async (tx) => {
+    if (id && seen) {
+      await tx`select 1 from room_types where id = ${id} for update`;
+      const now = (await roomTypes(tx)).find((t) => t.id === id);
+      // saving an old window would silently remove a room that another person added
+      if (now && (now.name !== seen.name || now.rate !== seen.rate || showRooms(now.rooms.map((r) => r.number)) !== seen.rooms)) throw new UserError("Someone else changed this Room Type. Reload this page and try again");
+    }
     const [same] = await tx`select 1 from room_types where lower(name) = lower(${name}) and id is distinct from ${id}`;
     if (same) throw new UserError("This Room Type is already used");
     const [taken] = await tx<{ number: number }[]>`
