@@ -60,16 +60,18 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   const [seen] = useState(b && { checkIn: b.checkIn, checkOut: b.checkOut, roomTypeId: b.roomTypeId, roomId: b.roomId, rate: b.rate });
   const [was] = useState(b && { pax: b.pax, mealPlan: b.mealPlan, segment: b.segment, paymentMode: b.paymentMode, billTo: b.billTo, specialRequest: b.specialRequest, guest: guestValues(d.guest), extraGuests: d.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) } as Parameters<typeof editBookingAction>[1]["was"]);
   const [extra, setExtra] = useState(d?.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) ?? []);
-  const [free, setFree] = useState<{ id: string; number: number }[] | null>(null), [badNights, setBadNights] = useState<string | null>(null), [known, setKnown] = useState<Guest[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [got, setGot] = useState<{ asked: string; rooms: { id: string; number: number }[] } | null>(null), [badNights, setBadNights] = useState<string | null>(null), [known, setKnown] = useState<Guest[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const here = b?.status === "Checked in", gone = b?.status === "Checked out", locked = here || gone;
   const from = String(v.checkIn), to = String(v.checkOut), typeId = String(v.roomTypeId), datesOk = isDay(from) && isDay(to) && from < to, nights = datesOk ? daysBetween(from, to) : 0;
+  // rooms that were free for another type or other dates are not offered while the new list still loads
+  const asked = `${typeId} ${from} ${to}`, free = got?.asked === asked ? got.rooms : null;
 
   useEffect(() => {
     if (locked || !datesOk) return;
     let live = true;
     attempt(() => availableRoomsAction(slug, { typeId, from, to, skipBooking: b?.id ?? null })).then((r) => {
       if (!live || !r.ok) return;
-      setFree(r.data);
+      setGot({ asked: `${typeId} ${from} ${to}`, rooms: r.data });
       setV((o) => (o.roomId && !r.data.some((x) => x.id === o.roomId) ? { ...o, roomId: "" } : o));
     });
     return () => { live = false; };
