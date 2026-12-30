@@ -6,6 +6,7 @@ import { attempt, keepTrying, Dialog, Fields, useUI, type FieldDef, type Values 
 import { APP_NAME, GENDERS, ID_TYPES, MEAL_PLANS, PAYMENT_MODES, SEGMENTS } from "@/config/app";
 import { addDays, daysBetween, isDay, showDay, showTime } from "@/lib/dates";
 import { money, num, round2 } from "@/lib/money";
+import { smallEnough } from "@/lib/picture";
 import { lateNights, type BookingDetail, type Guest, type Service } from "@/lib/types";
 import { useBookingActions } from "./BookingPopup";
 import { documentLines } from "./BookingDocument";
@@ -123,9 +124,10 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   };
   const upload = async (f?: File) => {
     if (!f || !d) return;
-    if (f.size > 4 * 1024 * 1024) return say("The picture can be at most 4 MB");
+    const picture = await smallEnough(f);
+    if (!picture) return say("The picture can be at most 4 MB");
     const data = new FormData();
-    data.set("file", f);
+    data.set("file", picture);
     const r = await attempt(() => uploadPhotoAction(slug, d.guest.id, data));
     say(r.ok ? r.message! : r.error);
     if (r.ok) h.changed();
