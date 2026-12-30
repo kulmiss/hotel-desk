@@ -374,6 +374,18 @@ test("a computer with a wrong clock still gets the right day", async ({ browser 
   await wrong.clock.install({ time: Date.now() - 3 * 864e5 });
   await signIn(wrong, "superadmin");
   expect(await day(wrong)).toBe(await day(page));
+  // the clock is corrected while the page is open
+  await wrong.keyboard.press("Escape");
+  await wrong.clock.setSystemTime(Date.now());
+  const answer = wrong.waitForResponse((r) => r.url().includes("_rsc"));
+  await wrong.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await answer;
+  await expect(async () => {
+    await wrong.getByRole("button", { name: "Create Reservation" }).click();
+    const now = await wrong.getByLabel("Check-In Date:").inputValue();
+    await wrong.keyboard.press("Escape");
+    expect(now).toBe(today);
+  }).toPass({ timeout: 5000 });
   await wrong.context().close();
 });
 

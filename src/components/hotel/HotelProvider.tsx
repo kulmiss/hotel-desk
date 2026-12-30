@@ -41,7 +41,10 @@ export function HotelProvider({ hotel, serverTime, username, permissions, types,
   const { say, form } = useUI(), [windows, setWindows] = useState<(Window & { key: number })[]>([]), [version, setVersion] = useState(0), next = useRef(0), loading = useRef(false);
 
   // the clock of a reception computer can be wrong, so the day comes from the server
-  const [ahead] = useState(() => serverTime - Date.now());
+  const measure = () => ({ at: serverTime, ahead: serverTime - Date.now() });
+  const [clock, setClock] = useState(measure), ahead = clock.ahead;
+  // measured again with every answer of the server, because the clock can be corrected while the page is open
+  if (serverTime > clock.at) setClock((old) => { const now = measure(); return Math.abs(now.ahead - old.ahead) < 10_000 ? { ...now, ahead: old.ahead } : now; });
 
   // the browser's Back button closes the windows of the page it leaves
   const path = usePathname(), [shownOn, setShownOn] = useState(path);
