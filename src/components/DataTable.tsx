@@ -4,6 +4,7 @@ import { Icon } from "./Icon";
 import { useSay } from "./ui";
 import { printSheet, toExcel, toPdf, type Cell, type Sheet } from "./export";
 import { num, round2 } from "@/lib/money";
+import { phoneQuery } from "@/lib/phone";
 
 export type RowAction = { label: string; icon: string; disabled?: boolean; onClick: () => void };
 export type Column<R> = {
@@ -33,8 +34,11 @@ function text<R>(c: Column<R>, r: R) {
   return v == null ? "" : typeof v === "number" ? num(v) : v;
 }
 
-/** Shown as 3,800, and also found by typing 3800. */
-const has = <R,>(c: Column<R>, r: R, words: string) => text(c, r).toLowerCase().includes(words) || (typeof c.value(r) === "number" && String(c.value(r)).includes(words));
+/** 3,800 is also found by typing 3800, and a phone however its digits are written. */
+function has<R>(c: Column<R>, r: R, words: string) {
+  const shown = text(c, r), phone = phoneQuery(words);
+  return shown.toLowerCase().includes(words) || (typeof c.value(r) === "number" ? String(c.value(r)).includes(words) : !!phone && phoneQuery(shown).includes(phone));
+}
 /** One table cell for the clipboard. A spreadsheet must not run it as a formula or split it. */
 const plain = (v: Cell) => (typeof v === "number" ? v : v.replace(/\s+/g, " ").replace(/^(?=[=@])/, "'"));
 

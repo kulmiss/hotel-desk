@@ -114,6 +114,8 @@ describe("editing", () => {
     await bookings.editBooking(h.ctx, b, h.stay(101, 112, 113, { name: "New Name", phone: "0900555112" }));
     expect((await h.get(a)).guestName).toBe("Old Name");
     expect((await h.get(b)).guestName).toBe("New Name");
+    expect(await guests.listGuests(h.ctx, "+251 900 555-112")).toMatchObject([{ name: "New Name" }]);
+    expect(await guests.findGuests(h.ctx, "+251900555111")).toMatchObject([{ name: "Old Name" }]);
   });
   it("an upload with one wrong row saves nothing", async () => {
     const row = { name: "Upload One", phone: "", email: "", roomType: "single", room: 101, checkIn: h.day(120), checkOut: h.day(121), rate: null, pax: 1 };
