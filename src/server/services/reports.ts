@@ -46,7 +46,8 @@ export const report = (ctx: HotelContext, i: { kind: ReportKind; from: string; t
   const where = {
     "Arrival Report": tx`check_in between ${from} and ${to} and ${real}`,
     "Departure Report": tx`((check_out between ${from} and ${to} and ${real}) or (${due}))`,
-    "Night Audit Report": tx`((status in ('Checked in', 'Checked out') and check_in <= ${to} and check_out > ${from}) or (${late}))`,
+    // someone who came and left on the same day did not stay the night
+    "Night Audit Report": tx`((status in ('Checked in', 'Checked out') and check_in <= ${to} and check_out > greatest(check_in, ${from}::date)) or (${late}))`,
     "Police Enquiry Report": tx`((status in ('Checked in', 'Checked out') and ${touches}) or (${late}))`,
     "Complimentary Rooms": tx`complimentary and ((${real} and ${touches}) or (${late}))`,
     "No Show Report": tx`status = 'No Show' and ${touches}`,
