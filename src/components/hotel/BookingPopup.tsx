@@ -19,7 +19,8 @@ export function useBookingActions() {
     const r = await attempt(work);
     setBusy(false);
     say(r.ok ? r.message ?? "Saved" : r.error);
-    if (r.ok) h.changed();
+    // also after a refusal, which often means that another person changed the booking
+    h.changed();
   };
   return {
     busy,

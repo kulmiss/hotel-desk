@@ -376,3 +376,32 @@ test("messages also work in an older browser", async ({ browser }) => {
   await expect(old.getByRole("status")).toBeHidden({ timeout: 6000 });
   await old.context().close();
 });
+
+test("a booking that stays open shows what another desk changed", async ({ browser }) => {
+  await page.goto(HOTEL + "/reservation");
+  await button("Create Reservation").click();
+  await win("New Reservation").getByLabel("Name:", { exact: true }).fill("Two Desks");
+  await win("New Reservation").getByLabel(/Per day/).fill("100");
+  await submit("New Reservation");
+  await expect(win("Booking")).toContainText("Amount   : 100");
+
+  const other = await (await browser.newContext()).newPage(), last = other.getByRole("dialog").last();
+  watch(other);
+  await signIn(other, "superadmin");
+  await other.goto(HOTEL + "/reservation");
+  await other.getByRole("button", { name: "Two Desks" }).first().click();
+  await last.getByRole("button", { name: "Add Payment" }).click();
+  await last.getByRole("button", { name: "Submit" }).click();
+  await expect(other.getByRole("status").filter({ hasText: "Payment added" })).toBeVisible();
+  await other.context().close();
+
+  await win("Booking").getByRole("button", { name: "Invoice", exact: true }).dblclick();
+  await expect(win("Invoice")).toContainText(/Balance\s*\w+ 0\.00/);
+  await expect(page.getByRole("dialog", { name: "Invoice" })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await win("Booking").getByRole("button", { name: "Add Payment" }).click();
+  await submit("Add Payment");
+  await expect(win("Add Payment")).toContainText("more than the balance");
+  await page.keyboard.press("Escape");
+  await expect(win("Booking")).toContainText(/Balance\s+: 0/);
+});
