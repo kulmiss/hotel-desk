@@ -34,6 +34,7 @@ it("rounds money to 2 decimals", () => {
 describe("room numbers", () => {
   it("reads and writes ranges", () => {
     expect(parseRooms("201, 101-103,101")).toEqual([101, 102, 103, 201]);
+    expect(parseRooms("101 - 103, 201 – 202")).toEqual([101, 102, 103, 201, 202]);
     expect(showRooms([201, 101, 103, 102, 301, 302])).toBe("101-103, 201, 301, 302");
   });
   it("refuses nonsense", () => {

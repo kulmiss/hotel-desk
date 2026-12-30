@@ -39,3 +39,15 @@ A rule the person can fix is thrown as `UserError`, and its message is shown to 
 - **A hotel day** is plain text such as `2026-12-28`. "Today" depends on the hotel's time zone, so use `today(ctx)`, never the server's date.
 - **A moment** is stored with its time zone and handled as ISO text.
 - **Money** has two decimals. Use the helpers in `src/lib/money.ts` to round and show it.
+
+## How screens stay up to date
+
+Dashboard, Stay View, Rooms View, Reservation and Room Types ask the server for new data every minute (`useLiveRefresh` in `src/components/hotel/bits.tsx`).
+
+They first ask `/online`, a very small answer. While a window is open they do **not** refresh when:
+
+- the server cannot be reached
+- the server was updated or restarted
+- the person is no longer signed in
+
+In these cases the browser would load another page, and everything typed in the window would be gone. Submit then says what happened.
