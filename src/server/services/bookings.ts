@@ -37,9 +37,9 @@ export const bookingDetail = (ctx: HotelContext, id: string): Promise<BookingDet
     from guests where id = ${booking.guestId}`;
   return {
     booking, guest,
-    services: await tx<Service[]>`select id, service_date, name, qty, amount from booking_services where booking_id = ${id} order by service_date, created_at`,
-    payments: await tx<Payment[]>`select * from payments where booking_id = ${id} order by paid_at`,
-    extraGuests: await tx`select id, name, id_number from booking_guests where booking_id = ${id} order by name`,
+    services: await tx<Service[]>`select id, service_date, name, qty, amount from booking_services where booking_id = ${id} order by service_date, created_at, id`,
+    payments: await tx<Payment[]>`select * from payments where booking_id = ${id} order by paid_at, receipt_no`,
+    extraGuests: await tx`select id, name, id_number from booking_guests where booking_id = ${id} order by name, id`,
   } as BookingDetail;
 });
 
@@ -353,7 +353,7 @@ export async function setDiscount(ctx: HotelContext, id: string, i: { value: num
 export const calendar = (ctx: HotelContext, from: string, to: string) => inHotel(ctx, async (tx) => ({
   types: await roomTypes(tx),
   bookings: await tx<Booking[]>`select * from booking_rows where status in ('Assigned', 'Checked in', 'Checked out')
-    and check_in <= ${to} and (check_out >= ${from} or status = 'Checked in') order by check_in`,
+    and check_in <= ${to} and (check_out >= ${from} or status = 'Checked in') order by check_in, checked_in_at, ref`,
   maintenance: await maintenanceBetween(tx, from, to),
 }));
 
@@ -365,4 +365,4 @@ export function dateFilter(tx: Tx, ctx: HotelContext, by: DateFilter, from: stri
 }
 export const listBookings = (ctx: HotelContext, i: { from: string; to: string; by: DateFilter; cancelled: boolean }) => inHotel(ctx, (tx) => tx<Booking[]>`
   select * from booking_rows where ${dateFilter(tx, ctx, i.by, i.from, i.to)}
-    and status ${i.cancelled ? tx`= 'Cancelled'` : tx`<> 'Cancelled'`} order by booked_at desc`);
+    and status ${i.cancelled ? tx`= 'Cancelled'` : tx`<> 'Cancelled'`} order by booked_at desc, ref desc`);

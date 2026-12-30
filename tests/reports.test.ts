@@ -166,3 +166,22 @@ it("Exchange Room offers the rooms that are free for the rest of the stay", asyn
   await bookings.exchangeRoom(x.ctx, id, x.room(103).id);
   expect(await x.get(id)).toMatchObject({ roomNo: 103, status: "Checked in" });
 });
+
+it("rows of the same moment always come in the same order", async () => {
+  const x = await newHotel(), all = { from: x.today, to: x.day(1) };
+  await bookings.createMany(x.ctx, { kind: "Groups", name: "Team", phone: "", roomTypeId: x.types[0].id, rooms: 3, checkIn: x.today, checkOut: x.day(1) });
+  for (const amount of [1, 2, 3]) await payments.addDeposit(x.ctx, { name: "Old", date: x.day(-1), type: "Cash", amount, details: "" });
+  const lists = async () => [
+    (await bookings.listBookings(x.ctx, { ...all, by: "Booking Date", cancelled: false })).map((b) => b.ref),
+    (await bookings.calendar(x.ctx, all.from, all.to)).bookings.map((b) => b.ref),
+    (await payments.listMoney(x.ctx, { from: x.day(-1), to: x.day(-1), kind: "All", type: "All" })).map((p) => p.received),
+  ];
+  const before = await lists();
+  expect(before[0]).toEqual(["HD-00003", "HD-00002", "HD-00001"]);
+  expect(before[2]).toEqual([3, 2, 1]);
+  // a changed row moves inside the database, but not on the screen
+  await db()`update bookings set special_request = 'x' where hotel_id = ${x.hotel.id} and ref = 'HD-00001'`;
+  await db()`update payments set comments = 'x' where hotel_id = ${x.hotel.id} and amount = 1`;
+  await db()`update bookings set special_request = 'y' where hotel_id = ${x.hotel.id} and ref = 'HD-00002'`;
+  expect(await lists()).toEqual(before);
+});

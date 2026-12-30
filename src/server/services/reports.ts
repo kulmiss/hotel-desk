@@ -25,7 +25,7 @@ export const report = (ctx: HotelContext, i: { kind: ReportKind; from: string; t
   if (kind === "Out of Order Room Report" || kind === "Maintenance Report") return { shape: "maintenance", rows: await maintenanceBetween(tx, from, to) };
   if (kind === "Income Report") {
     const rows = await tx<Payment[]>`select p.*, coalesce(g.name, payer) as payer from payments p left join bookings b on b.id = p.booking_id left join guests g on g.id = b.guest_id
-      where paid_at >= ${startOf(tx, ctx, from)} and paid_at < ${startOf(tx, ctx, addDays(to, 1))} order by paid_at`;
+      where paid_at >= ${startOf(tx, ctx, from)} and paid_at < ${startOf(tx, ctx, addDays(to, 1))} order by paid_at, receipt_no`;
     return { shape: "income", rows: rows.filter((r) => has(r.payer)) };
   }
   if (kind === "Room Status Report") {
@@ -52,7 +52,7 @@ export const report = (ctx: HotelContext, i: { kind: ReportKind; from: string; t
     "Complimentary Rooms": tx`complimentary and ((${real} and ${touches}) or (${late}))`,
     "No Show Report": tx`status = 'No Show' and ${touches}`,
   }[kind];
-  const rows = await tx<Booking[]>`select * from booking_rows where ${where} ${i.status === "All" ? tx`` : tx`and status = ${i.status}`} order by check_in, room_no`;
+  const rows = await tx<Booking[]>`select * from booking_rows where ${where} ${i.status === "All" ? tx`` : tx`and status = ${i.status}`} order by check_in, room_no, ref`;
   return { shape: "bookings", rows: rows.filter((r) => has(r.guestName)) };
 });
 
@@ -71,7 +71,7 @@ export const bookingLogs = (ctx: HotelContext, bookingId: string) => inHotel(ctx
 
 export type StaffRow = { id: string; name: string; username: string; phone: string; role: string; status: string };
 export const listStaff = (ctx: HotelContext) => inHotel(ctx, async (tx) => ({
-  staff: await tx<StaffRow[]>`select u.id, u.name, u.username, u.phone, u.status, r.name as role from users u join roles r on r.id = u.role_id order by u.name`,
+  staff: await tx<StaffRow[]>`select u.id, u.name, u.username, u.phone, u.status, r.name as role from users u join roles r on r.id = u.role_id order by u.name, u.username`,
   roles: await tx<{ id: string; name: string; description: string; permissions: HotelContext["permissions"]; staff: number }[]>`
     select r.id, r.name, r.description, r.permissions, (select count(*)::int from users u where u.role_id = r.id) as staff from roles r order by r.created_at, r.name`,
 }));
