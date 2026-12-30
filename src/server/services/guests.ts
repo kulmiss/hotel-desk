@@ -19,18 +19,18 @@ export const listGuests = (ctx: HotelContext, q = "") => inHotel(ctx, (tx) => tx
     select guest_id, count(*)::int as stays, sum(total) filter (where status not in ('Cancelled', 'No Show')) as value
     from booking_rows group by guest_id) s on s.guest_id = g.id
   ${q.trim() ? tx`where g.name ilike ${like(q)} or g.phone ilike ${like(q)} or g.email ilike ${like(q)} or g.id_number ilike ${like(q)} ${phoneLike(tx, q)}` : tx``}
-  order by g.created_at desc limit ${GUEST_LIMIT}`);
+  order by g.created_at desc, g.name, g.id limit ${GUEST_LIMIT}`);
 
 /** Suggestions while a name is typed in the booking window. */
 export const findGuests = (ctx: HotelContext, q: string) => inHotel(ctx, (tx) => tx<Guest[]>`
-  select ${tx([...guestColumns])} from guests where name ilike ${like(q)} or phone ilike ${like(q)} ${phoneLike(tx, q)} order by created_at desc limit 8`);
+  select ${tx([...guestColumns])} from guests where name ilike ${like(q)} or phone ilike ${like(q)} ${phoneLike(tx, q)} order by created_at desc, name, id limit 8`);
 
 export const guestStays = (ctx: HotelContext, guestId: string) => inHotel(ctx, (tx) =>
-  tx<Booking[]>`select * from booking_rows where guest_id = ${guestId} order by check_in desc`);
+  tx<Booking[]>`select * from booking_rows where guest_id = ${guestId} order by check_in desc, ref desc`);
 
 /** A returning guest has the same name and phone. Two different ID numbers are two people, as in findDuplicates. */
 export async function findOrAddGuest(tx: Tx, ctx: HotelContext, g: GuestInput): Promise<string> {
-  const same = await tx<Guest[]>`select ${tx([...guestColumns])} from guests where lower(name) = lower(${g.name}) order by created_at`;
+  const same = await tx<Guest[]>`select ${tx([...guestColumns])} from guests where lower(name) = lower(${g.name}) order by created_at, id`;
   const known = (x: Guest) => x.idNumber.trim().toLowerCase(), id = g.idNumber.trim().toLowerCase();
   const near = same.filter((x) => phoneDigits(x.phone) === phoneDigits(g.phone));
   const old = near.find((x) => known(x) === id) ?? (phoneDigits(g.phone) ? near.find((x) => !known(x) || !id) : undefined);
@@ -85,7 +85,7 @@ export function findDuplicates(guests: Slim[]) {
 
 export async function removeDuplicates(ctx: HotelContext) {
   return inHotel(ctx, async (tx) => {
-    const merges = findDuplicates(await tx<Slim[]>`select id, name, phone, id_number from guests order by created_at for update`);
+    const merges = findDuplicates(await tx<Slim[]>`select id, name, phone, id_number from guests order by created_at, id for update`);
     for (const { keep, drop } of merges) {
       await tx`update bookings set guest_id = ${keep} where guest_id = any(${drop})`;
       for (const c of guestColumns.filter((c) => !["id", "name", "vip"].includes(c))) {

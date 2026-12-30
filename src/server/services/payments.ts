@@ -53,7 +53,7 @@ export const addPayment = (ctx: HotelContext, bookingId: string, i: PaymentInput
 export const unpaid = (ctx: HotelContext) => inHotel(ctx, (tx) => tx<{ id: string; guestName: string; roomNo: number | null; balance: number }[]>`
   select id, guest_name, room_no, balance from booking_rows
   where status in ('Checked in', 'Assigned', 'Checked out') and balance > 0
-  order by array_position(array['Checked in', 'Checked out', 'Assigned'], status), room_no`);
+  order by array_position(array['Checked in', 'Checked out', 'Assigned'], status), room_no, guest_name, id`);
 
 const notLater = (ctx: HotelContext, day: string) => {
   if (day > today(ctx)) throw new UserError("The date cannot be after today");
@@ -95,4 +95,4 @@ export const listMoney = (ctx: HotelContext, i: { from: string; to: string; kind
     select id, created_at, 'Expense', 'Expenses', '', null, type, category, expense_date, invoice_no, null, null, details, '', 0, amount
     from expenses where expense_date between ${i.from} and ${i.to}) m
   where (${i.kind} = 'All' or kind = ${i.kind}) and (${i.type} = 'All' or type = ${i.type})
-  order by at desc`);
+  order by at desc, receipt_no desc, id`);
