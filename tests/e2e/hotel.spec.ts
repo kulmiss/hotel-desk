@@ -206,6 +206,16 @@ test("Nights can be emptied and typed again, an empty Rate is refused, and a los
   await expect(win("Edit booking").getByText("Room 102 is not free for these dates")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
+  // on a slow connection, rooms of the old type are not offered for the new one
+  await button("Create Reservation").click();
+  const slow = win("New Reservation"), list = slow.getByLabel("Room No:").locator("option");
+  await expect.poll(() => list.count()).toBeGreaterThan(1);
+  await page.route("**/reservation", async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
+  await slow.getByLabel("Room Type:").selectOption({ index: 1 });
+  expect(await list.count()).toBe(1);
+  await expect.poll(() => list.count()).toBeGreaterThan(1);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.keyboard.press("Escape");
   // an address that somebody changed by hand opens the page as usual
   for (const url of ["/reservation?by=toString", "/analytics/trends?by=constructor", "/guests?q=%00", "/logs?folio=%00"]) expect((await page.goto(HOTEL + url))!.status(), url).toBe(200);
 });
