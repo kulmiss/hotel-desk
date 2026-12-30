@@ -12,7 +12,7 @@ export default async function HotelLayout({ children, params }: LayoutProps<"/h/
   const { slug, name, city, currency, timeZone } = ctx.hotel;
   return (
     <Shell place={{ name, sub: city }} me={{ username: ctx.user.username, role: ctx.role }} groups={groups} visiting={ctx.user.isSuperadmin}>
-      <HotelProvider hotel={{ slug, name, city, phone: ctx.hotel.phone, currency, timeZone }} username={ctx.user.username} permissions={ctx.permissions} types={[...types]}>{children}</HotelProvider>
+      <HotelProvider hotel={{ slug, name, city, phone: ctx.hotel.phone, currency, timeZone }} serverTime={new Date().getTime()} username={ctx.user.username} permissions={ctx.permissions} types={[...types]}>{children}</HotelProvider>
     </Shell>
   );
 }

@@ -349,3 +349,15 @@ test("opening a screen again from the menu shows the usual dates in the boxes", 
   await expect(page).toHaveURL(HOTEL + "/reservation");
   await expect(page.getByLabel("From Date:")).not.toHaveValue("2026-01-05");
 });
+
+test("a computer with a wrong clock still gets the right day", async ({ browser }) => {
+  const wrong = await (await browser.newContext()).newPage(), day = async (p: Page) => {
+    await p.goto(HOTEL + "/reservation");
+    await p.getByRole("button", { name: "Create Reservation" }).click();
+    return p.getByLabel("Check-In Date:").inputValue();
+  };
+  await wrong.clock.install({ time: Date.now() - 3 * 864e5 });
+  await signIn(wrong, "superadmin");
+  expect(await day(wrong)).toBe(await day(page));
+  await wrong.context().close();
+});
