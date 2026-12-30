@@ -232,10 +232,15 @@ test("quick clicks and typing in the day picker", async () => {
   await next.evaluate((b: HTMLElement) => { b.click(); });
   await expect(date).toHaveValue(day(3));
   await expect(page).toHaveURL(new RegExp(day(3)));
+  // the pages arrive late, while the rest of the date is still typed
+  let late = 0;
+  await page.route("**/rooms-view?*", async (r) => { await new Promise((ok) => setTimeout(ok, 100 + 60 * (late++ % 3))); await r.continue(); });
   await date.focus();
-  await page.keyboard.type("02032027");
+  await page.keyboard.type("02032027", { delay: 70 });
   await expect(date).toHaveValue("2027-02-03");
   await expect(page).toHaveURL(/2027-02-03/);
+  await expect(date).toHaveValue("2027-02-03");
+  await page.unroute("**/rooms-view?*");
 });
 
 test("files: upload bookings, then Excel, PDF and Download", async () => {
