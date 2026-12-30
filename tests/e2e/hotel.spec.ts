@@ -405,3 +405,15 @@ test("a booking that stays open shows what another desk changed", async ({ brows
   await page.keyboard.press("Escape");
   await expect(win("Booking")).toContainText(/Balance\s+: 0/);
 });
+
+test("scrolling with the mouse never changes an amount", async () => {
+  await page.setViewportSize({ width: 1100, height: 500 });
+  await page.goto(HOTEL + "/reservation");
+  await button("Create Reservation").click();
+  const rate = win("New Reservation").getByLabel(/Per day/);
+  await rate.fill("1000");
+  await rate.hover();
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 100);
+  await expect.poll(() => win("New Reservation").evaluate((d) => d.scrollTop)).toBeGreaterThan(0);
+  await expect(rate).toHaveValue("1000");
+});

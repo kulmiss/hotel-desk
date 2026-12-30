@@ -1,6 +1,6 @@
 "use client";
 import { unstable_isUnrecognizedActionError as isOldPage, usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type WheelEvent } from "react";
 import type { Result } from "@/lib/result";
 
 // ----- one form field
@@ -11,6 +11,9 @@ export type FieldDef = {
   options?: readonly Option[]; placeholder?: string; disabled?: boolean; list?: string; autoComplete?: string; required?: boolean;
 };
 export type Values = Record<string, string | boolean>;
+
+/** Scrolling down to the button must not change the amount under the mouse. */
+const leave = (e: WheelEvent<HTMLInputElement>) => e.currentTarget.blur();
 
 export function Field({ def: d, value, onChange }: { def: FieldDef; value: string | boolean | undefined; onChange: (v: string | boolean) => void }) {
   if (d.kind === "check") {
@@ -25,7 +28,7 @@ export function Field({ def: d, value, onChange }: { def: FieldDef; value: strin
         </select>
       ) : (
         <input {...common} type={d.kind ?? "text"} placeholder={d.placeholder} list={d.list} autoComplete={d.autoComplete ?? "off"}
-          {...(d.kind === "number" ? { step: "any", min: 0, inputMode: "decimal" as const } : {})} onChange={(e) => onChange(e.target.value)} />
+          {...(d.kind === "number" ? { step: "any", min: 0, inputMode: "decimal" as const, onWheel: leave } : {})} onChange={(e) => onChange(e.target.value)} />
       )}
     </label>
   );
