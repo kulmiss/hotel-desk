@@ -68,7 +68,14 @@ async function nextNumbers(tx: Tx, ctx: HotelContext, n: number) {
   });
 }
 
-type NewRow = Omit<BookingInput, "guest" | "extraGuests"> & { guestId: string };
+type NewRow = Omit<BookingInput, "guest" | "extraGuests"> & { guestId: string; id?: string };
+/** The same window sent again, because the first answer was lost on the way. "once" is the id of its (first) booking. */
+async function madeBefore(tx: Tx, once: string | undefined, now: Partial<Booking>) {
+  const [b] = once ? await tx<Booking[]>`select * from booking_rows where id = ${once}` : [];
+  // what was changed for the second try must not be lost silently
+  if (b && (Object.keys(now) as (keyof Booking)[]).some((k) => b[k] !== now[k])) throw new UserError(`This was already saved as ${b.ref}. Close this window and change it there`);
+  return !!b;
+}
 async function insertBookings(tx: Tx, ctx: HotelContext, rows: NewRow[], action: string) {
   const numbers = await nextNumbers(tx, ctx, rows.length), ids: string[] = [];
   for (const [i, r] of rows.entries()) {
@@ -82,14 +89,15 @@ async function insertBookings(tx: Tx, ctx: HotelContext, rows: NewRow[], action:
   return ids;
 }
 
-export async function createBooking(ctx: HotelContext, { guest, extraGuests, ...i }: BookingInput) {
+export async function createBooking(ctx: HotelContext, { guest, extraGuests, ...i }: BookingInput, once?: string) {
   if (!guest.name.trim()) throw new UserError("Name is required");
   checkDates(i);
   return inHotel(ctx, async (tx) => {
+    if (await madeBefore(tx, once, { checkIn: i.checkIn, checkOut: i.checkOut, roomTypeId: i.roomTypeId, roomId: i.roomId, rate: i.rate, guestName: guest.name.trim() })) return once!;
     await checkRoomType(tx, i.roomTypeId);
     if (i.roomId) await takeRoomOf(tx, { ...i, roomId: i.roomId });
     const guestId = await findOrAddGuest(tx, ctx, { ...guest, name: guest.name.trim() });
-    const [id] = await insertBookings(tx, ctx, [{ ...i, guestId, billTo: i.billTo.trim() || guest.name.trim() }], i.complimentary ? "Complimentary" : "New Booking");
+    const [id] = await insertBookings(tx, ctx, [{ ...i, ...(once ? { id: once } : {}), guestId, billTo: i.billTo.trim() || guest.name.trim() }], i.complimentary ? "Complimentary" : "New Booking");
     await saveExtraGuests(tx, ctx, id, extraGuests);
     return id;
   });
@@ -103,18 +111,25 @@ async function saveExtraGuests(tx: Tx, ctx: HotelContext, bookingId: string, lis
 }
 
 /** Several rooms for one name: Multi Booking and Groups. */
-export async function createMany(ctx: HotelContext, i: { kind: "Multi Booking" | "Groups"; name: string; phone: string; roomTypeId: string; rooms: number; checkIn: string; checkOut: string }) {
+export async function createMany(ctx: HotelContext, i: { kind: "Multi Booking" | "Groups"; name: string; phone: string; roomTypeId: string; rooms: number; checkIn: string; checkOut: string; once?: string }) {
   if (!i.name.trim()) throw new UserError("Name is required");
   checkDates(i);
   return inHotel(ctx, async (tx) => {
     const type = await checkRoomType(tx, i.roomTypeId);
     await tx`select 1 from rooms where room_type_id = ${type.id} and active order by number for update`;
+    if (await madeBefore(tx, i.once, { checkIn: i.checkIn, checkOut: i.checkOut, roomTypeId: type.id, guestName: i.name.trim() })) {
+      // rooms that were booked together have the same moment
+      const [{ made }] = await tx<{ made: number }[]>`select count(*)::int as made from bookings b join bookings one on one.id = ${i.once!} and one.booked_at = b.booked_at and one.booked_by = b.booked_by`;
+      if (made !== i.rooms) throw new UserError(`${made} rooms were already reserved from this window. Close it and check before you reserve more`);
+      return made;
+    }
     const busy = new Set((await tx<{ roomId: string }[]>`select room_id from bookings where status = 'Checked in'`).map((b) => b.roomId));
     // rooms where a guest still has to leave come last
     const free = [...(await freeRooms(tx, i.checkIn, i.checkOut, { typeId: type.id }))].sort((a, b) => +busy.has(a.id) - +busy.has(b.id));
     if (free.length < i.rooms) throw new UserError(`Only ${free.length} rooms are available`);
     const guestId = await findOrAddGuest(tx, ctx, blankGuest(i.name.trim(), i.phone.trim()));
-    await insertBookings(tx, ctx, free.slice(0, i.rooms).map((r) => ({
+    await insertBookings(tx, ctx, free.slice(0, i.rooms).map((r, n) => ({
+      ...(n === 0 && i.once ? { id: i.once } : {}),
       checkIn: i.checkIn, checkOut: i.checkOut, roomTypeId: type.id, roomId: r.id, rate: type.rate, pax: 1, guestId,
       mealPlan: "CP", segment: i.kind === "Groups" ? "Group" : "Walk-in", paymentMode: "Pay at Hotel",
       billTo: i.name.trim(), specialRequest: "", complimentary: false,
@@ -300,11 +315,14 @@ export async function exchangeRoom(ctx: HotelContext, id: string, roomId: string
 export const availableRooms = (ctx: HotelContext, i: { typeId: string; from: string; to: string; skipBooking: string | null }) =>
   inHotel(ctx, (tx) => freeRooms(tx, i.from, i.to, i));
 
-export async function addService(ctx: HotelContext, id: string, i: { name: string; qty: number; amount: number }) {
+export async function addService(ctx: HotelContext, id: string, { once, ...i }: { name: string; qty: number; amount: number; once?: string }) {
   await inHotel(ctx, async (tx) => {
     const b = await lockBooking(tx, id);
     if (!["Checked in", "Checked out"].includes(b.status)) throw new UserError("Services can be added after Check in");
-    await tx`insert into booking_services ${tx({ ...i, hotelId: ctx.hotel.id, bookingId: id, serviceDate: today(ctx) })}`;
+    const [saved] = once ? await tx<Service[]>`select * from booking_services where id = ${once}` : [];
+    if (saved && (saved.name !== i.name || saved.qty !== i.qty || saved.amount !== i.amount)) throw new UserError(`${saved.name} x ${saved.qty} was already saved from this window. Close it and check before you add more`);
+    if (saved) return;
+    await tx`insert into booking_services ${tx({ ...i, ...(once ? { id: once } : {}), hotelId: ctx.hotel.id, bookingId: id, serviceDate: today(ctx) })}`;
     await logHotel(tx, ctx, "Add Service", `${i.name} x ${i.qty}, ${money(i.amount * i.qty)}`, { booking: b });
   });
 }

@@ -289,3 +289,42 @@ describe("one change never touches its neighbours", () => {
     expect([await list("All", "All"), await list("Payment", "All"), await list("All", "Cash"), await list("Payment", "Cash"), await list("Expense", "Ebirr")]).toEqual([[-3, 5, 7], [5, 7], [-3, 5], [5], []]);
   });
 });
+
+it("the same window sent twice saves the money once", async () => {
+  const h = await newHotel(), a = await h.book(101, 0, 1), b = await h.book(102, 0, 1), key = () => crypto.randomUUID(), pay = { ...cash(300), once: key() };
+  // the second try can come after the first, or while it is still busy
+  expect(await payments.addPayment(h.ctx, a, pay)).toBe(1);
+  expect(await payments.addPayment(h.ctx, a, pay)).toBe(1);
+  const both = { ...cash(200), once: key() };
+  expect(await Promise.all([1, 2, 3].map(() => payments.addPayment(h.ctx, a, both)))).toEqual([2, 2, 2]);
+  expect((await h.get(a)).balance).toBe(500);
+  // another window is another payment, and another amount is not silently ignored
+  expect(await payments.addPayment(h.ctx, a, { ...cash(300), once: key() })).toBe(3);
+  await refused(payments.addPayment(h.ctx, a, { ...pay, amount: 100 }), "Cash 300 was already saved from this window");
+  await refused(payments.addPayment(h.ctx, b, pay), "was already saved from this window");
+  expect((await h.get(a)).balance).toBe(200);
+  const deposit = { name: "Ali", date: h.today, type: "Cash", amount: 5, details: "", once: key() }, expense = { category: "Water", date: h.today, type: "Cash", amount: 6, invoiceNo: "", details: "", once: key() };
+  await Promise.all([1, 2, 3].flatMap(() => [payments.addDeposit(h.ctx, deposit), payments.addExpense(h.ctx, expense)]));
+  const lines = await payments.listMoney(h.ctx, { from: h.today, to: h.today, kind: "All", type: "All" });
+  expect(lines.map((m) => m.received - m.paid).sort((x, y) => x - y)).toEqual([-6, 5, 200, 300, 300]);
+  // a key of another hotel gives nothing away and saves nothing
+  const other = await newHotel(), c = await other.book(101, 0, 1);
+  await expect(payments.addPayment(other.ctx, c, pay)).rejects.toThrow();
+  expect([(await other.get(c)).paid, (await h.get(b)).paid]).toEqual([0, 0]);
+});
+
+it("bookings and services are not made twice either", async () => {
+  const h = await newHotel(), key = () => crypto.randomUUID(), one = key(), many = key(), service = { name: "Laundry", qty: 1, amount: 10, once: key() };
+  const book = (rate: number) => bookings.createBooking(h.ctx, { ...h.stay(null, 0, 1, { name: "Twice" }), rate }, one);
+  expect([await book(50), await book(50)]).toEqual([one, one]);
+  await refused(book(60), /^This was already saved as HD-/);
+  const group = { kind: "Groups", name: "Team", phone: "", roomTypeId: h.types[0].id, rooms: 2, checkIn: h.day(3), checkOut: h.day(4), once: many } as const;
+  for (let i = 0; i < 2; i++) expect(await bookings.createMany(h.ctx, group)).toBe(2);
+  await refused(bookings.createMany(h.ctx, { ...group, rooms: 3 }), "2 rooms were already reserved");
+  const stay = await h.book(101, 0, 1);
+  await bookings.checkIn(h.ctx, stay);
+  for (let i = 0; i < 2; i++) await bookings.addService(h.ctx, stay, service);
+  await refused(bookings.addService(h.ctx, stay, { ...service, qty: 2 }), "Laundry x 1 was already saved");
+  expect((await h.get(stay)).services).toBe(10);
+  expect(await bookings.listBookings(h.ctx, { from: h.day(0), to: h.day(3), by: "Checkin Date", cancelled: false })).toHaveLength(4);
+});

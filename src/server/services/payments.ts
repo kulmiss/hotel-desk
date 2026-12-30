@@ -7,7 +7,21 @@ import { num } from "@/lib/money";
 import { UserError } from "@/lib/result";
 import type { Booking } from "@/lib/types";
 
-export type PaymentInput = { type: string; amount: number; details: string; comments: string };
+export type PaymentInput = { type: string; amount: number; details: string; comments: string; once?: string };
+
+/**
+ * When the internet drops just after saving, the answer is lost and the person presses Submit again.
+ * "once" is the same for both tries, and is the id of the saved row.
+ */
+async function savedBefore(tx: Tx, table: "payments" | "expenses", once: string | undefined, now: { amount: number; type: string; bookingId?: string; payer?: string; category?: string }) {
+  if (!once) return null;
+  // waits for the first try, if it is still busy
+  await tx`select 1 from hotel_counters for update`;
+  const [row] = await tx<(typeof now & { receiptNo?: number })[]>`select * from ${tx(table)} where id = ${once}`;
+  if (row && (Object.keys(now) as (keyof typeof now)[]).some((k) => row[k] !== now[k])) throw new UserError(`${row.type} ${num(row.amount)} was already saved from this window. Close it and check before you add more`);
+  return row ?? null;
+}
+const idOf = (once?: string) => (once ? { id: once } : {});
 
 async function nextReceipt(tx: Tx) {
   const [{ receiptNo }] = await tx<{ receiptNo: number }[]>`update hotel_counters set receipt_no = receipt_no + 1 returning receipt_no`;
@@ -20,13 +34,16 @@ export async function addPaymentIn(tx: Tx, ctx: HotelContext, b: Booking, i: Pay
   if (!(i.amount > 0)) throw new UserError("Enter an amount");
   if (i.amount > b.balance) throw new UserError("Amount is more than the balance");
   const receiptNo = await nextReceipt(tx);
-  await tx`insert into payments ${tx({ ...i, hotelId: ctx.hotel.id, bookingId: b.id, payer: b.guestName, roomNo: b.roomNo, receiptNo, createdBy: ctx.user.username })}`;
+  const { once, ...row } = i;
+  await tx`insert into payments ${tx({ ...row, ...idOf(once), hotelId: ctx.hotel.id, bookingId: b.id, payer: b.guestName, roomNo: b.roomNo, receiptNo, createdBy: ctx.user.username })}`;
   await logHotel(tx, ctx, "Payment", `${i.type} ${num(i.amount)}, receipt ${receiptNo}`, { booking: b });
   return receiptNo;
 }
 
 export const addPayment = (ctx: HotelContext, bookingId: string, i: PaymentInput) => inHotel(ctx, async (tx) => {
   await tx`select 1 from bookings where id = ${bookingId} for update`;
+  const saved = await savedBefore(tx, "payments", i.once, { amount: i.amount, type: i.type, bookingId });
+  if (saved) return saved.receiptNo!;
   const [b] = await tx<Booking[]>`select * from booking_rows where id = ${bookingId}`;
   if (!b) throw new UserError("This booking no longer exists");
   return addPaymentIn(tx, ctx, b, i);
@@ -42,22 +59,24 @@ const notLater = (ctx: HotelContext, day: string) => {
   if (day > today(ctx)) throw new UserError("The date cannot be after today");
 };
 
-export const addDeposit = (ctx: HotelContext, i: { name: string; date: string; type: string; amount: number; details: string }) => {
+export const addDeposit = (ctx: HotelContext, i: { name: string; date: string; type: string; amount: number; details: string; once?: string }) => {
   notLater(ctx, i.date);
   return inHotel(ctx, async (tx) => {
+    if (await savedBefore(tx, "payments", i.once, { amount: i.amount, type: i.type, payer: i.name.trim() })) return;
     const receiptNo = await nextReceipt(tx);
     const at = i.date === today(ctx) ? tx`now()` : tx`${startOf(tx, ctx, i.date)} + interval '12 hours'`;
-    await tx`insert into payments (hotel_id, payer, receipt_no, paid_at, type, amount, details, created_by)
-      values (${ctx.hotel.id}, ${i.name.trim()}, ${receiptNo}, ${at}, ${i.type}, ${i.amount}, ${i.details.trim() || "Deposit"}, ${ctx.user.username})`;
+    await tx`insert into payments (id, hotel_id, payer, receipt_no, paid_at, type, amount, details, created_by)
+      values (coalesce(${i.once ?? null}::uuid, gen_random_uuid()), ${ctx.hotel.id}, ${i.name.trim()}, ${receiptNo}, ${at}, ${i.type}, ${i.amount}, ${i.details.trim() || "Deposit"}, ${ctx.user.username})`;
     await logHotel(tx, ctx, "Deposit", `${i.type} ${num(i.amount)}, receipt ${receiptNo}`, { guestName: i.name.trim() });
   });
 };
 
-export const addExpense = (ctx: HotelContext, i: { category: string; date: string; type: string; amount: number; invoiceNo: string; details: string }) => {
+export const addExpense = (ctx: HotelContext, i: { category: string; date: string; type: string; amount: number; invoiceNo: string; details: string; once?: string }) => {
   notLater(ctx, i.date);
   return inHotel(ctx, async (tx) => {
-    const { date, ...rest } = i;
-    await tx`insert into expenses ${tx({ ...rest, expenseDate: date, hotelId: ctx.hotel.id, createdBy: ctx.user.username })}`;
+    if (await savedBefore(tx, "expenses", i.once, { amount: i.amount, type: i.type, category: i.category })) return;
+    const { date, once, ...rest } = i;
+    await tx`insert into expenses ${tx({ ...rest, ...idOf(once), expenseDate: date, hotelId: ctx.hotel.id, createdBy: ctx.user.username })}`;
     await logHotel(tx, ctx, "Expense", `${i.category} ${num(i.amount)}, ${i.type}`);
   });
 };

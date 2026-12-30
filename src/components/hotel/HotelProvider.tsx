@@ -62,7 +62,7 @@ export function HotelProvider({ hotel, serverTime, username, permissions, types,
     const ready = () => { if (types.some((t) => t.rooms.length)) return true; say("Add a Room Type first"); return false; };
     const payFor: HotelUI["payFor"] = (b) => (b.balance <= 0 ? say("This booking is fully paid") : form({
       title: "Add Payment", note: `Balance : ${money(b.balance, hotel.currency)}`, fields: paymentFields, values: { type: "Cash", amount: String(b.balance), details: "", comments: "" }, done: changed,
-      submit: (v) => addPaymentAction(hotel.slug, { id: b.id, payment: v as Parameters<typeof addPaymentAction>[1]["payment"] }),
+      submit: (v, once) => addPaymentAction(hotel.slug, { id: b.id, payment: { ...v, once } as Parameters<typeof addPaymentAction>[1]["payment"] }),
     }));
     return {
       hotel, username, types, today, now, version, changed, can: (m, a = "view") => allows(permissions, m, a),
@@ -79,7 +79,7 @@ export function HotelProvider({ hotel, serverTime, username, permissions, types,
           title: "Add Payment", values: { who: r.data[0].id, type: "Cash", amount: String(r.data[0].balance), details: "", comments: "" }, done: changed,
           fields: [{ key: "who", label: "Guest", kind: "select", options: r.data.map((b) => ({ value: b.id, label: `Room ${b.roomNo}, ${b.guestName}, ${money(b.balance)}` })) }, ...paymentFields],
           auto: (v, key) => (key === "who" ? { ...v, amount: String(find(v.who).balance) } : v),
-          submit: ({ who, ...v }) => addPaymentAction(hotel.slug, { id: String(who), payment: v as Parameters<typeof addPaymentAction>[1]["payment"] }),
+          submit: ({ who, ...v }, once) => addPaymentAction(hotel.slug, { id: String(who), payment: { ...v, once } as Parameters<typeof addPaymentAction>[1]["payment"] }),
         });
       },
       many: (kind) => {
@@ -88,7 +88,7 @@ export function HotelProvider({ hotel, serverTime, username, permissions, types,
           title: kind, values: { name: "", phone: "", roomTypeId: types[0].id, rooms: "2", checkIn: today(), checkOut: addDays(today(), 1) }, done: changed,
           fields: [{ key: "name", label: kind === "Groups" ? "Group Name" : "Name" }, { key: "phone", label: "Phone", kind: "tel" }, { key: "roomTypeId", label: "Room Type", kind: "select", options: types.map((t) => ({ value: t.id, label: t.name })) },
             { key: "rooms", label: "#Rooms", kind: "number" }, { key: "checkIn", label: "Check-In Date", kind: "date" }, { key: "checkOut", label: "Check-Out Date", kind: "date" }],
-          submit: (v) => createManyAction(hotel.slug, { ...v, kind } as Parameters<typeof createManyAction>[1]),
+          submit: (v, once) => createManyAction(hotel.slug, { ...v, kind, once } as Parameters<typeof createManyAction>[1]),
         });
       },
       outOfOrder: () => {

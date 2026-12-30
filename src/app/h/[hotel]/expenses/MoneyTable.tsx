@@ -22,12 +22,12 @@ export function ExpenseButtons({ rows }: { rows: MoneyRow[] }) {
         <button type="button" className="btn" onClick={() => form({
           title: "Add Expenses", values: { category: EXPENSE_CATEGORIES[0], date: h.today(), type: "Cash", amount: "", invoiceNo: "", details: "" },
           fields: [{ key: "category", label: "Category", kind: "select", options: EXPENSE_CATEGORIES }, { key: "date", label: "Expense Date", kind: "date" }, type, amount, { key: "invoiceNo", label: "Invoice No." }, details],
-          submit: (v) => addExpenseAction(slug, v as Parameters<typeof addExpenseAction>[1]),
+          submit: (v, once) => addExpenseAction(slug, { ...v, once } as Parameters<typeof addExpenseAction>[1]),
         })}>Add Expenses</button>
         <button type="button" className="btn" onClick={() => form({
           title: "Deposit", note: "Money received that does not belong to a booking.", values: { name: "", date: h.today(), type: "Cash", amount: "", details: "" },
           fields: [{ key: "name", label: "Name" }, { key: "date", label: "Date", kind: "date" }, type, { ...amount, label: "Amount" }, details],
-          submit: (v) => addDepositAction(slug, v as Parameters<typeof addDepositAction>[1]),
+          submit: (v, once) => addDepositAction(slug, { ...v, once } as Parameters<typeof addDepositAction>[1]),
         })}>Deposit</button></>}
     </>
   );

@@ -61,6 +61,8 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   const [was] = useState(b && { pax: b.pax, mealPlan: b.mealPlan, segment: b.segment, paymentMode: b.paymentMode, billTo: b.billTo, specialRequest: b.specialRequest, guest: guestValues(d.guest), extraGuests: d.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) } as Parameters<typeof editBookingAction>[1]["was"]);
   const [extra, setExtra] = useState(d?.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) ?? []);
   const [got, setGot] = useState<{ asked: string; rooms: { id: string; number: number }[] } | null>(null), [badNights, setBadNights] = useState<string | null>(null), [known, setKnown] = useState<Guest[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  // the same for every try, so a booking whose answer was lost is not made twice
+  const [once] = useState(() => crypto.randomUUID?.());
   const here = b?.status === "Checked in", gone = b?.status === "Checked out", locked = here || gone;
   const from = String(v.checkIn), to = String(v.checkOut), typeId = String(v.roomTypeId), datesOk = isDay(from) && isDay(to) && from < to, nights = datesOk ? daysBetween(from, to) : 0;
   // rooms that were free for another type or other dates are not offered while the new list still loads
@@ -109,7 +111,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     if (!name) return setError("Name is required");
     const input = { ...v, extraGuests: extra, complimentary: b?.complimentary ?? !!preset?.complimentary, guest: pickGuest(v) } as unknown as Parameters<typeof createBookingAction>[1];
     setBusy(true);
-    const r = b ? await attempt(() => editBookingAction(slug, { id: b.id, booking: input, seen, was })) : await attempt(() => createBookingAction(slug, input));
+    const r = b ? await attempt(() => editBookingAction(slug, { id: b.id, booking: input, seen, was })) : await attempt(() => createBookingAction(slug, { ...input, once }));
     setBusy(false);
     if (!r.ok) return setError(r.error);
     say(r.message ?? "Saved");
