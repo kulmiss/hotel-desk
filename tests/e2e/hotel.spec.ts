@@ -322,6 +322,16 @@ test("expenses, deposits, out of order and a photo id", async () => {
   await said("Photo Id uploaded");
   const photo = (await win("Edit booking").getByRole("link", { name: "View" }).getAttribute("href"))!;
   expect((await page.request.get(photo)).headers()["content-type"]).toBe("image/png");
+  // the camera of a phone makes larger pictures than can be saved, so the page makes them smaller
+  const camera = Buffer.from(await page.evaluate(async () => {
+    const c = Object.assign(document.createElement("canvas"), { width: 4000, height: 3000 }), p = c.getContext("2d")!, noise = p.createImageData(4000, 3000);
+    for (let i = 0; i < noise.data.length; i++) noise.data[i] = i % 4 === 3 ? 255 : (i * 7919) % 251;
+    p.putImageData(noise, 0, 0);
+    return c.toDataURL("image/jpeg", 1).split(",")[1];
+  }), "base64");
+  expect(camera.length).toBeGreaterThan(4 * 1024 * 1024);
+  await win("Edit booking").getByLabel("Photo Id").setInputFiles({ name: "camera.jpg", mimeType: "image/jpeg", buffer: camera });
+  await expect.poll(async () => (await page.request.get(photo)).headers()["content-type"]).toBe("image/jpeg");
   await page.goto(HOTEL + "/dashboard");
   await expect(page.getByRole("main").last()).toContainText("190");
   await signOut(page);
