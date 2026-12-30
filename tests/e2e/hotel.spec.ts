@@ -44,6 +44,20 @@ test("a wrong password is refused", async () => {
   await expect(page.getByText("Wrong username or password")).toBeVisible();
 });
 
+test("impatient clicks on Sign In count as one try", async ({ browser }) => {
+  const slow = await browser.newPage();
+  let tries = 0;
+  slow.on("request", (r) => { if (r.method() === "POST") tries++; });
+  await slow.route("**/online", async (r) => { await new Promise((ok) => setTimeout(ok, 800)); await r.continue(); });
+  await slow.goto("/login");
+  await slow.getByLabel("Username").fill("impatient");
+  await slow.getByLabel("Password").fill("wrong-password");
+  await slow.locator("button[type=submit]").evaluate(async (b: HTMLButtonElement) => { for (let i = 0; i < 5; i++) { b.click(); await new Promise((ok) => setTimeout(ok, 60)); } });
+  await expect(slow.getByText("Wrong username or password")).toBeVisible();
+  expect(tries).toBe(1);
+  await slow.close();
+});
+
 test("the superadmin adds a hotel, a role and a username", async () => {
   await signIn(page, "superadmin");
   await expect(page).toHaveURL(/admin\/hotels/);

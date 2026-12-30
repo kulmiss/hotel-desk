@@ -4,12 +4,16 @@ import { signInAction } from "@/actions/auth";
 import { NO_SERVER, reachable } from "@/lib/online";
 
 export function LoginForm() {
-  const [state, action, busy] = useActionState(signInAction, { error: "" }), [username, setUsername] = useState(""), [away, setAway] = useState(false);
+  const [state, action, sending] = useActionState(signInAction, { error: "" }), [username, setUsername] = useState(""), [away, setAway] = useState(false), [asking, setAsking] = useState(false);
+  const busy = sending || asking;
   // with "action" alone, a wrong password would also untick Remember Me
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const typed = new FormData(e.currentTarget);
+    // more clicks while the internet is slow would each count as a wrong password
+    setAsking(true);
     const there = await reachable();
+    setAsking(false);
     setAway(!there);
     if (there) startTransition(() => action(typed));
   };
