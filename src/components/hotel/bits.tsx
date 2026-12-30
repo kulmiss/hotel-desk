@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { addDays, isDay } from "@/lib/dates";
-import { reachable } from "@/lib/online";
+import { runningSince } from "@/lib/online";
 import { COLOURS, type Look } from "@/lib/types";
 import type { Counts as RoomCounts } from "@/lib/occupancy";
 import { useHotel } from "./HotelProvider";
@@ -37,6 +37,8 @@ export function DayPicker({ day, go }: { day: string; go: (d: string) => void })
 
 /** When this page last got everything from the server. Going to another screen does not renew the rooms and rates. */
 let renewed = Date.now();
+/** The server that this page came from. */
+let server = "";
 /** Several people work at the same desk, so their changes, and a new Rate, show within a minute. */
 export function useLiveRefresh() {
   const router = useRouter();
@@ -45,8 +47,15 @@ export function useLiveRefresh() {
     // a refresh without internet would replace the screen, and everything typed on it, with the browser's error page
     const go = async () => {
       if (document.visibilityState !== "visible") return;
-      if (await reachable() && live) { renewed = Date.now(); router.refresh(); }
+      const now = await runningSince();
+      if (!now || !live) return;
+      // after an update the browser loads the whole page again, so not while somebody types in a window
+      if (server && now !== server && document.querySelector("dialog[open]")) return;
+      server = now;
+      renewed = Date.now();
+      router.refresh();
     };
+    if (!server) runningSince().then((now) => { server ||= now; });
     if (Date.now() - renewed > 60_000) go();
     const t = setInterval(go, 60_000);
     document.addEventListener("visibilitychange", go);

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Request, type Route } from "@playwright/test";
 import { addDays, dayIn } from "../../src/lib/dates";
 
 // One story, told in order: the superadmin opens a hotel, and the hotel runs its first day.
@@ -524,4 +524,26 @@ test("without internet the screen stays, and the booking window comes back by it
   await button("Sign In").click();
   await expect(page).toHaveURL(HOTEL + "/dashboard");
   problems.splice(0);
+});
+
+test("after an update the page is not loaded again under an open window", async () => {
+  await page.goto(HOTEL + "/rooms-view");
+  await page.waitForLoadState("networkidle");
+  const asked: string[] = [], hear = (r: Request) => { if (r.url().includes("_rsc")) asked.push(r.url()); };
+  const look = async () => {
+    const answer = page.waitForResponse("**/online");
+    await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await answer;
+    await page.waitForTimeout(500);
+  };
+  await page.route("**/online", (r) => r.fulfill({ status: 204, headers: { "X-Since": "another server" } }));
+  page.on("request", hear);
+  await button("New Reservation").click();
+  await look();
+  expect(asked).toEqual([]);
+  await page.keyboard.press("Escape");
+  await look();
+  expect(asked.length).toBeGreaterThan(0);
+  page.off("request", hear);
+  await page.unroute("**/online");
 });
