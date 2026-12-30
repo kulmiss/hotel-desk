@@ -26,7 +26,7 @@ export function ReservationFiles({ rows }: { rows: Booking[] }) {
     ...rows.map((b) => [b.ref, b.guestName, b.phone, b.email, b.checkIn, b.checkOut, b.roomType, b.roomNo, b.rate, b.pax, b.total, b.paid, b.status])]), `reservations ${h.today()}.csv`);
   return (
     <div className="join"><button type="button" className="btn" onClick={download}>Download</button>
-      {h.can("Reservation", "add") && <UploadCsv send={(csv) => uploadBookingsAction(h.hotel.slug, { csv })} columns="Customer Name, CheckIn, CheckOut and Category (the Room Type). It can also have Phone, Email, Room No., Rate and Guests. Dates look like 2026-12-28" />}</div>
+      {h.can("Reservation", "add") && <UploadCsv send={(csv, once) => uploadBookingsAction(h.hotel.slug, { csv, once })} columns="Customer Name, CheckIn, CheckOut and Category (the Room Type). It can also have Phone, Email, Room No., Rate and Guests. Dates look like 2026-12-28" />}</div>
   );
 }
 export function ReservationTable({ rows }: { rows: Booking[] }) {

@@ -321,6 +321,9 @@ it("bookings and services are not made twice either", async () => {
   const group = { kind: "Groups", name: "Team", phone: "", roomTypeId: h.types[0].id, rooms: 2, checkIn: h.day(3), checkOut: h.day(4), once: many } as const;
   for (let i = 0; i < 2; i++) expect(await bookings.createMany(h.ctx, group)).toBe(2);
   await refused(bookings.createMany(h.ctx, { ...group, rooms: 3 }), "2 rooms were already reserved");
+  const file = [1, 2].map((n) => ({ name: `File ${n}`, phone: "", email: "", roomType: "Single", room: null, checkIn: h.day(20), checkOut: h.day(21), rate: null, pax: 1 })), upload = key();
+  for (let i = 0; i < 2; i++) expect(await bookings.importBookings(h.ctx, file, upload)).toBe(2);
+  expect(await bookings.listBookings(h.ctx, { from: h.day(20), to: h.day(20), by: "Checkin Date", cancelled: false })).toHaveLength(2);
   const stay = await h.book(101, 0, 1);
   await bookings.checkIn(h.ctx, stay);
   for (let i = 0; i < 2; i++) await bookings.addService(h.ctx, stay, service);

@@ -10,6 +10,7 @@ function TableWindow({ title, close, error, children }: { title: string; close: 
   return (
     <Dialog label={title} onClose={close} width={980}>
       <div className="ph"><h2 className="h1">{title}</h2><button type="button" className="btn" onClick={close}>← Back</button></div>
+      {children && error && <p className="note err" role="alert">{error}</p>}
       {children ?? <p className="note">{error ?? "Loading..."}</p>}
     </Dialog>
   );

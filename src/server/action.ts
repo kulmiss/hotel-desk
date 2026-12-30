@@ -22,6 +22,8 @@ async function run<S extends z.ZodType, T>(schema: S, input: unknown, reads: boo
     const code = (e as { code?: string }).code;
     // the database refused a double booking that slipped past the checks
     if (code === "23P01" || (code === "23505" && String(e).includes("one_guest_in_room"))) return { ok: false, error: "This room was just taken. Choose another room" };
+    // the first try with this window was still busy
+    if (code === "23505" && String(e).includes("_pkey")) return { ok: false, error: "This was already saved. Close this window and check" };
     if (code === "40P01" || code === "40001" || code === "23503") return { ok: false, error: "Someone else saved at the same moment. Try again" };
     if (code === "22003") return { ok: false, error: "This amount is too large" };
     if (code === "22021") return { ok: false, error: "The text has a letter that cannot be saved. Type it again" };

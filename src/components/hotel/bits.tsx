@@ -40,11 +40,17 @@ let renewed = Date.now();
 export function useLiveRefresh() {
   const router = useRouter();
   useEffect(() => {
-    const go = () => { if (document.visibilityState === "visible") { renewed = Date.now(); router.refresh(); } };
+    let live = true;
+    // a refresh without internet would replace the screen, and everything typed on it, with the browser's error page
+    const go = async () => {
+      if (document.visibilityState !== "visible") return;
+      const there = await fetch("/online", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((r) => r.status === 204, () => false);
+      if (there && live) { renewed = Date.now(); router.refresh(); }
+    };
     if (Date.now() - renewed > 60_000) go();
     const t = setInterval(go, 60_000);
     document.addEventListener("visibilitychange", go);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", go); };
+    return () => { live = false; clearInterval(t); document.removeEventListener("visibilitychange", go); };
   }, [router]);
 }
 export function LiveRefresh() {

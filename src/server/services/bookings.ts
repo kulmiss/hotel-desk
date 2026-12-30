@@ -141,8 +141,9 @@ export const blankGuest = (name: string, phone = "", email = ""): GuestInput => 
   name, phone, email, dateOfBirth: null, gender: "", vip: false, country: "", state: "", city: "", zip: "", address: "", idType: "", idNumber: "",
 });
 
-export async function importBookings(ctx: HotelContext, rows: { name: string; phone: string; email: string; roomType: string; room: number | null; checkIn: string; checkOut: string; rate: number | null; pax: number }[]) {
+export async function importBookings(ctx: HotelContext, rows: { name: string; phone: string; email: string; roomType: string; room: number | null; checkIn: string; checkOut: string; rate: number | null; pax: number }[], once?: string) {
   return inHotel(ctx, async (tx) => {
+    if (await madeBefore(tx, once, {})) return rows.length;
     const types = await roomTypes(tx);
     for (const [n, r] of rows.entries()) {
       const at = `Row ${n + 2}: `;
@@ -155,6 +156,7 @@ export async function importBookings(ctx: HotelContext, rows: { name: string; ph
         if (roomId) await takeRoom(tx, roomId, r.checkIn, r.checkOut);
         const guestId = await findOrAddGuest(tx, ctx, blankGuest(r.name, r.phone, r.email));
         await insertBookings(tx, ctx, [{
+          ...(n === 0 && once ? { id: once } : {}),
           checkIn: r.checkIn, checkOut: r.checkOut, roomTypeId: type.id, roomId, rate: r.rate ?? type.rate, pax: r.pax, guestId,
           mealPlan: "CP", segment: "Walk-in", paymentMode: "Pay at Hotel", billTo: r.name, specialRequest: "", complimentary: false,
         }], "New Booking");
