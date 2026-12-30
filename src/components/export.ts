@@ -44,15 +44,18 @@ export function printElement(el: HTMLElement, title: string, paper?: { page: str
   frame.style.cssText = "position:fixed;left:-9999px;width:0;height:0;border:0";
   document.body.append(frame);
   const d = frame.contentDocument!;
-  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => d.head.append(d.importNode(n, true)));
+  const styles = [...document.querySelectorAll('style, link[rel="stylesheet"]')].map((n) => {
+    const style = d.importNode(n, true);
+    d.head.append(style);
+    return n.tagName === "STYLE" ? null : new Promise((done) => { style.addEventListener("load", done); style.addEventListener("error", done); });
+  });
   const extra = d.createElement("style");
   extra.textContent = "body{background:#fff;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.noprint{display:none!important}" + (paper ? `@page{size:${paper.page};margin:10mm}body{padding:0}tfoot{display:table-row-group}` : "");
   d.head.append(extra);
   d.title = title;
   const copy = d.importNode(el, true);
   d.body.append(copy);
-  // wait for the stylesheets of the new page
-  setTimeout(() => {
+  const print = () => {
     if (paper) {
       frame.style.width = `${paper.width}px`;
       // letters do not shrink exactly as much as asked, so look again
@@ -67,7 +70,11 @@ export function printElement(el: HTMLElement, title: string, paper?: { page: str
     frame.contentWindow!.focus();
     frame.contentWindow!.print();
     setTimeout(() => frame.remove(), 60_000);
-  }, 400);
+  };
+  // the stylesheets and letters of the new page come first, or the table is measured wrong. With very slow internet it prints after 8 seconds anyway
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  const ready = Promise.all(styles).then(() => Promise.all(["400", "500", "700"].map((weight) => d.fonts.load(`${weight} 14px Roboto`))));
+  void Promise.all([wait(400), Promise.race([ready, wait(8000)])]).then(print);
 }
 export function printSheet(s: Sheet) {
   const box = document.createElement("div"), h = document.createElement("h1"), t = document.createElement("table");

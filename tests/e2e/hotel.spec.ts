@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { addDays, dayIn } from "../../src/lib/dates";
 
 // One story, told in order: the superadmin opens a hotel, and the hotel runs its first day.
@@ -452,6 +452,25 @@ test("every column of a wide report fits on the paper", async () => {
   });
   await button("Print").click();
   await expect(page.locator("body")).toHaveAttribute("data-paper", "23 columns, all fit");
+
+  // with slow internet it waits for the styles, and does not print without them
+  await page.evaluate(() => { delete document.body.dataset.paper; });
+  const slow = async (route: Route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); };
+  await page.route("**/*.css", slow);
+  await page.evaluate(() => {
+    const now = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")!;
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+      configurable: true,
+      get() {
+        const w = now.get!.call(this) as Window;
+        w.print = () => { document.body.dataset.paper = w.getComputedStyle(w.document.querySelector("th")!).backgroundColor; };
+        return w;
+      },
+    });
+  });
+  await button("Print").click();
+  await expect(page.locator("body")).toHaveAttribute("data-paper", "rgb(58, 73, 80)");
+  await page.unroute("**/*.css", slow);
 });
 
 test("Submit pressed again after a lost answer saves the money once", async () => {
