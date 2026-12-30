@@ -72,14 +72,18 @@ export function trends(f: Facts, r: Range, lists: { mealPlans: readonly string[]
   // one walk over the bookings, not one for every month
   const made = new Map<string, number>(), lost = new Map<string, number>(), more = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const b of f.bookings) { const k = filterDay(b, r).slice(0, 7); more(made, k); if (b.status === "Cancelled") more(lost, k); }
-  const months = periods({ ...r, mode: "Monthly" }), rates = [...new Set(kept.filter((b) => !b.complimentary).map((b) => b.rate))].sort((a, b) => a - b);
+  const months = periods({ ...r, mode: "Monthly" });
+  // the chart has room for 15 rates: the ones used most
+  const paid = kept.filter((b) => !b.complimentary).map((b) => b.rate), used = new Map<number, number>();
+  for (const v of paid) used.set(v, (used.get(v) ?? 0) + 1);
+  const rates = [...used].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 15).map(([v]) => v).sort((a, b) => a - b);
   return {
     lead: chart(LEAD.map((l) => l[0]), kept.map((b) => LEAD.find((l) => Math.max(0, daysBetween(bookedOn(b), b.checkIn)) <= l[1])![0])),
     stay: chart(["1", "2", "3", "4", "5", "6", "7+"], kept.map((b) => (b.nights >= 7 ? "7+" : String(b.nights)))),
     weekday: { labels: days, occupancy: sold.map((n, i) => (open[i] ? round2((n / open[i]) * 100) : 0)), bookings: share(kept.map((b) => days[dow(b.checkIn)]), days) },
     lastMinute: chart(hours, lastMinute.map((b) => String(Math.floor(hourIn(r.timeZone, b.bookedAt) / 2) * 2))),
     cancelled: { labels: months.map((m) => m.label), values: months.map((m) => (made.has(m.key) ? round2(((lost.get(m.key) ?? 0) / made.get(m.key)!) * 100) : 0)) },
-    rates: chart(rates.slice(0, 15).map(String), kept.filter((b) => !b.complimentary).map((b) => String(b.rate))),
+    rates: chart(rates.map(String), paid.map(String)),
     meal: chart([...lists.mealPlans], kept.map((b) => b.mealPlan)),
     mode: chart([...lists.paymentModes], kept.map((b) => b.paymentMode)),
   };

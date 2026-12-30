@@ -1,6 +1,7 @@
 import type { Tx } from "../db";
 import { inHotel, type HotelContext } from "../tenant";
 import { logHotel } from "../log";
+import { phoneDigits, phoneQuery } from "@/lib/phone";
 import { UserError } from "@/lib/result";
 import type { Booking, Guest, GuestRow } from "@/lib/types";
 
@@ -9,30 +10,30 @@ export const guestColumns = ["id", "name", "phone", "email", "dateOfBirth", "gen
 export type GuestInput = Omit<Guest, "id">;
 const like = (q: string) => `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
 
+const phoneLike = (tx: Tx, q: string) => (phoneQuery(q) ? tx`or regexp_replace(phone, '\\D', '', 'g') like ${`%${phoneQuery(q)}%`}` : tx``);
+
 export const listGuests = (ctx: HotelContext, q = "") => inHotel(ctx, (tx) => tx<GuestRow[]>`
   select ${tx(guestColumns.map((c) => `g.${c}`))}, exists (select 1 from guest_photos p where p.guest_id = g.id) as has_photo,
     coalesce(s.value, 0) as total_value, coalesce(s.stays, 0) as stays
   from guests g left join (
     select guest_id, count(*)::int as stays, sum(total) filter (where status not in ('Cancelled', 'No Show')) as value
     from booking_rows group by guest_id) s on s.guest_id = g.id
-  ${q.trim() ? tx`where g.name ilike ${like(q)} or g.phone ilike ${like(q)} or g.email ilike ${like(q)} or g.id_number ilike ${like(q)}` : tx``}
+  ${q.trim() ? tx`where g.name ilike ${like(q)} or g.phone ilike ${like(q)} or g.email ilike ${like(q)} or g.id_number ilike ${like(q)} ${phoneLike(tx, q)}` : tx``}
   order by g.created_at desc limit ${GUEST_LIMIT}`);
 
 /** Suggestions while a name is typed in the booking window. */
 export const findGuests = (ctx: HotelContext, q: string) => inHotel(ctx, (tx) => tx<Guest[]>`
-  select ${tx([...guestColumns])} from guests where name ilike ${like(q)} or phone ilike ${like(q)} order by created_at desc limit 8`);
+  select ${tx([...guestColumns])} from guests where name ilike ${like(q)} or phone ilike ${like(q)} ${phoneLike(tx, q)} order by created_at desc limit 8`);
 
 export const guestStays = (ctx: HotelContext, guestId: string) => inHotel(ctx, (tx) =>
   tx<Booking[]>`select * from booking_rows where guest_id = ${guestId} order by check_in desc`);
-
-const digits = (p: string) => p.replace(/\D/g, "").slice(-9);
 
 /** A returning guest has the same name and phone. Two different ID numbers are two people, as in findDuplicates. */
 export async function findOrAddGuest(tx: Tx, ctx: HotelContext, g: GuestInput): Promise<string> {
   const same = await tx<Guest[]>`select ${tx([...guestColumns])} from guests where lower(name) = lower(${g.name}) order by created_at`;
   const known = (x: Guest) => x.idNumber.trim().toLowerCase(), id = g.idNumber.trim().toLowerCase();
-  const near = same.filter((x) => digits(x.phone) === digits(g.phone));
-  const old = near.find((x) => known(x) === id) ?? (digits(g.phone) ? near.find((x) => !known(x) || !id) : undefined);
+  const near = same.filter((x) => phoneDigits(x.phone) === phoneDigits(g.phone));
+  const old = near.find((x) => known(x) === id) ?? (phoneDigits(g.phone) ? near.find((x) => !known(x) || !id) : undefined);
   if (old) {
     // what was typed now wins, but an empty field never erases what we know
     const news = Object.fromEntries(Object.entries(g).filter(([, v]) => v));
@@ -70,9 +71,9 @@ export function findDuplicates(guests: Slim[]) {
   const merges: { keep: string; drop: string[] }[] = [];
   for (const group of byName.values()) {
     if (group.length < 2) continue;
-    const phones = [...new Set(group.map((g) => digits(g.phone)).filter(Boolean))];
+    const phones = [...new Set(group.map((g) => phoneDigits(g.phone)).filter(Boolean))];
     for (const phone of phones.length ? phones : [""]) {
-      const same = group.filter((g) => digits(g.phone) === phone || (!digits(g.phone) && phones.length <= 1));
+      const same = group.filter((g) => phoneDigits(g.phone) === phone || (!phoneDigits(g.phone) && phones.length <= 1));
       if (new Set(same.map((g) => g.idNumber.trim().toLowerCase()).filter(Boolean)).size > 1) continue;
       if (same.length < 2) continue;
       const keep = same.find((g) => g.phone && g.idNumber) ?? same.find((g) => g.phone) ?? same[0];

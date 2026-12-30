@@ -1,3 +1,4 @@
+import { phoneQuery } from "@/lib/phone";
 import { describe, expect, it } from "vitest";
 import { performance, periods, trends, type StayFact } from "@/lib/analytics";
 import { csvRecords, parseCsv, toCsv } from "@/lib/csv";
@@ -120,7 +121,20 @@ describe("analytics", () => {
     expect(t.meal.values).toEqual([100, 0]);
     expect(t.cancelled.values).toEqual([0, 50]);
   });
+  it("the rates chart keeps the rates used most", () => {
+    const bookings = [...Array.from({ length: 20 }, (_, i) => stay({ rate: 100 + i })), stay({ rate: 5000 }), stay({ rate: 5000 })];
+    const { rates } = trends({ rooms: 1, stays: [], bookings }, r, { mealPlans: ["CP"], paymentModes: ["Pay at Hotel"] });
+    expect(rates.labels).toHaveLength(15);
+    expect(rates.labels.at(-1)).toBe("5000");
+  });
   it("shows zeros, not errors, for an empty hotel", () => {
     expect(performance({ rooms: 0, stays: [], bookings: [] }, r).occupancy).toEqual([0, 0]);
   });
+});
+
+it("a phone is found however it is written", () => {
+  const finds = (saved: string, typed: string) => !!phoneQuery(typed) && phoneQuery(saved).includes(phoneQuery(typed));
+  for (const typed of ["0911223344", "+251 911 22 33 44", "911223", "223344"]) expect(finds("+251 911 22 33 44", typed)).toBe(true);
+  expect(finds("0911 22 33 44", "+251911223344")).toBe(true);
+  for (const typed of ["0911223345", "251", "Room 0911", "2026-12-28 x", ""]) expect(finds("+251 911 22 33 44", typed)).toBe(false);
 });
