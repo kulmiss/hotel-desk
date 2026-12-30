@@ -250,3 +250,42 @@ it("Bill To follows a corrected name, but not when someone else pays", async () 
   await guests.saveGuest(h.ctx, (await h.get(other)).guestId, { name: "Hanna B" });
   expect(await h.get(other)).toMatchObject({ guestName: "Hanna B", billTo: "Red Cross" });
 });
+
+describe("one change never touches its neighbours", () => {
+  it("signing out ends only this session", async () => {
+    const a = await newHotel(), b = await newHotel(), sign = async (name: string) => (await auth.signIn(name, PASSWORD, false)).token;
+    const [desk, phone, other] = [await sign(a.username), await sign(a.username), await sign(b.username)];
+    await auth.signOut(desk);
+    expect(await auth.findSession(desk)).toBeNull();
+    expect(await auth.findSession(phone)).toMatchObject({ username: a.username });
+    expect(await auth.findSession(other)).toMatchObject({ username: b.username });
+  });
+  it("services, repairs, VIP guests and the payment filters", async () => {
+    const h = await newHotel(), one = await h.book(101, 0, 1, { name: "One" }), two = await h.book(102, 0, 1, { name: "Two" });
+    for (const id of [one, two]) { await bookings.checkIn(h.ctx, id); for (const name of ["Laundry", "Breakfast"]) await bookings.addService(h.ctx, id, { name, qty: 1, amount: 10 }); }
+    const [first] = (await bookings.bookingDetail(h.ctx, one)).services;
+    await refused(bookings.deleteService(h.ctx, two, first.id), "already deleted");
+    await bookings.deleteService(h.ctx, one, first.id);
+    expect([(await h.get(one)).services, (await h.get(two)).services]).toEqual([10, 20]);
+
+    // a repair that started today is removed, one that started before keeps its past days
+    for (const [no, from] of [[103, 0], [201, -2]]) await rooms.setOutOfOrder(h.ctx, { roomId: h.room(no).id, from: h.day(from), to: h.day(3), reason: "" });
+    const left = async () => (await bookings.calendar(h.ctx, h.day(-5), h.day(5))).maintenance;
+    for (const m of await left()) await rooms.endOutOfOrder(h.ctx, m.id, h.today);
+    expect(await left()).toMatchObject([{ roomNo: 201, fromDate: h.day(-2), toDate: h.today }]);
+
+    // joining two copies of a guest does not make other people VIP
+    const vip = (name: string, phone: string) => ({ ...bookings.blankGuest(name, phone), vip: true });
+    for (const [day, phone] of [[10, "0911000001"], [12, "0911000002"]] as const) await h.book(101, day, day + 1, { name: "Copy", phone });
+    await h.book(102, 10, 11, { guest: vip("Star", "0911000009") });
+    await db()`update guests set phone = '0911000001' where hotel_id = ${h.hotel.id} and name = 'Copy'`;
+    expect(await guests.removeDuplicates(h.ctx)).toBe(1);
+    expect((await guests.listGuests(h.ctx)).filter((g) => g.vip).map((g) => g.name)).toEqual(["Star"]);
+
+    await payments.addPayment(h.ctx, one, cash(5));
+    await payments.addPayment(h.ctx, two, { ...cash(7), type: "Ebirr" });
+    await payments.addExpense(h.ctx, { category: "Water", date: h.today, type: "Cash", amount: 3, invoiceNo: "", details: "" });
+    const list = async (kind: string, type: string) => (await payments.listMoney(h.ctx, { from: h.today, to: h.today, kind, type })).map((m) => m.received - m.paid).sort((x, y) => x - y);
+    expect([await list("All", "All"), await list("Payment", "All"), await list("All", "Cash"), await list("Payment", "Cash"), await list("Expense", "Ebirr")]).toEqual([[-3, 5, 7], [5, 7], [-3, 5], [5], []]);
+  });
+});
