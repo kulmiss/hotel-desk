@@ -186,8 +186,6 @@ export async function editBooking(ctx: HotelContext, id: string, input: BookingI
       guest = keepNew(typed, wasGuest, now);
     }
     const name = guest.name.trim();
-    // Bill To starts as the guest's name, so it follows a corrected name
-    const billTo = i.billTo === old.billTo && old.billTo === old.guestName ? name : i.billTo.trim() || name;
     const here = old.status === "Checked in", gone = old.status === "Checked out";
     // a guest in the house keeps the room and arrival day; Exchange Room moves them
     const fixed = here || gone ? { checkIn: old.checkIn, roomTypeId: old.roomTypeId, roomId: old.roomId } : {};
@@ -208,7 +206,10 @@ export async function editBooking(ctx: HotelContext, id: string, input: BookingI
     // another name on a guest with other bookings is another person, so their history stays
     let guestId = old.guestId;
     const [{ others }] = await tx<{ others: number }[]>`select count(*)::int as others from bookings where guest_id = ${guestId} and id <> ${id}`;
-    if (others && name.toLowerCase() !== old.guestName.toLowerCase()) guestId = await findOrAddGuest(tx, ctx, { ...guest, name });
+    const another = others > 0 && name.toLowerCase() !== old.guestName.toLowerCase();
+    // Bill To starts as the guest's name, so it follows a corrected name. For another person, such as one guest of a group, it stays
+    const billTo = !another && i.billTo === old.billTo && old.billTo === old.guestName ? name : i.billTo.trim() || name;
+    if (another) guestId = await findOrAddGuest(tx, ctx, { ...guest, name });
     else await tx`update guests set ${tx({ ...guest, name })} where id = ${guestId}`;
 
     await tx`update bookings set ${tx({

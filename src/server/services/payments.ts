@@ -62,15 +62,16 @@ export const addExpense = (ctx: HotelContext, i: { category: string; date: strin
   });
 };
 
+// the name is read from the guest, because it can be corrected after the payment
 export type MoneyRow = {
   id: string; at: string; kind: "Payment" | "Expense"; pos: string; guest: string; roomNo: number | null; type: string; category: string;
   expenseDate: string | null; invoiceNo: string; receiptNo: number | null; bookingId: string | null; details: string; comments: string; received: number; paid: number;
 };
 export const listMoney = (ctx: HotelContext, i: { from: string; to: string; kind: string; type: string }) => inHotel(ctx, (tx) => tx<MoneyRow[]>`
   select * from (
-    select id, paid_at as at, 'Payment' as kind, case when booking_id is null then 'Deposit' else 'Rooms' end as pos, payer as guest, room_no, type,
+    select p.id, paid_at as at, 'Payment' as kind, case when booking_id is null then 'Deposit' else 'Rooms' end as pos, coalesce(g.name, payer) as guest, room_no, type,
       '' as category, null::date as expense_date, '' as invoice_no, receipt_no, booking_id, details, comments, amount as received, 0::numeric as paid
-    from payments where paid_at >= ${startOf(tx, ctx, i.from)} and paid_at < ${startOf(tx, ctx, addDays(i.to, 1))}
+    from payments p left join bookings b on b.id = p.booking_id left join guests g on g.id = b.guest_id where paid_at >= ${startOf(tx, ctx, i.from)} and paid_at < ${startOf(tx, ctx, addDays(i.to, 1))}
     union all
     select id, created_at, 'Expense', 'Expenses', '', null, type, category, expense_date, invoice_no, null, null, details, '', 0, amount
     from expenses where expense_date between ${i.from} and ${i.to}) m

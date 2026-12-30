@@ -24,7 +24,8 @@ export const report = (ctx: HotelContext, i: { kind: ReportKind; from: string; t
   const { kind, from, to } = i, q = i.q.trim().toLowerCase(), has = (n: string) => !q || n.toLowerCase().includes(q);
   if (kind === "Out of Order Room Report" || kind === "Maintenance Report") return { shape: "maintenance", rows: await maintenanceBetween(tx, from, to) };
   if (kind === "Income Report") {
-    const rows = await tx<Payment[]>`select * from payments where paid_at >= ${startOf(tx, ctx, from)} and paid_at < ${startOf(tx, ctx, addDays(to, 1))} order by paid_at`;
+    const rows = await tx<Payment[]>`select p.*, coalesce(g.name, payer) as payer from payments p left join bookings b on b.id = p.booking_id left join guests g on g.id = b.guest_id
+      where paid_at >= ${startOf(tx, ctx, from)} and paid_at < ${startOf(tx, ctx, addDays(to, 1))} order by paid_at`;
     return { shape: "income", rows: rows.filter((r) => has(r.payer)) };
   }
   if (kind === "Room Status Report") {
