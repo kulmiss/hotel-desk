@@ -56,7 +56,10 @@ export function printElement(el: HTMLElement, title: string, paper?: { page: str
     if (paper) {
       frame.style.width = `${paper.width}px`;
       // letters do not shrink exactly as much as asked, so look again
-      for (let zoom = 1, i = 0; i < 5 && d.documentElement.scrollWidth > paper.width; i++) copy.style.zoom = String((zoom *= (paper.width / d.documentElement.scrollWidth) * 0.995));
+      const over = () => d.documentElement.scrollWidth / paper.width;
+      for (let zoom = 1, i = 0; i < 5 && zoom > 0.55 && over() > 1; i++) copy.style.zoom = String((zoom = Math.max(0.55, (zoom / over()) * 0.995)));
+      // small enough: from here on, long words go to the next line
+      if (over() > 1) copy.style.overflowWrap = "anywhere";
     }
     // the keyboard goes back to where it was, so Escape still closes the window
     const before = document.activeElement as HTMLElement | null;
