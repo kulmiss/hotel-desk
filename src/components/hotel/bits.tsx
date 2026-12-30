@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { addDays, isDay } from "@/lib/dates";
-import { runningSince } from "@/lib/online";
+import { askServer } from "@/lib/online";
 import { COLOURS, type Look } from "@/lib/types";
 import type { Counts as RoomCounts } from "@/lib/occupancy";
 import { useHotel } from "./HotelProvider";
@@ -47,15 +47,15 @@ export function useLiveRefresh() {
     // a refresh without internet would replace the screen, and everything typed on it, with the browser's error page
     const go = async () => {
       if (document.visibilityState !== "visible") return;
-      const now = await runningSince();
+      const now = await askServer();
       if (!now || !live) return;
-      // after an update the browser loads the whole page again, so not while somebody types in a window
-      if (server && now !== server && document.querySelector("dialog[open]")) return;
-      server = now;
+      // after an update the browser loads the whole page again, and after 12 hours it goes to Sign In: not while somebody types in a window
+      if (((server && now.since !== server) || !now.signedIn) && document.querySelector("dialog[open]")) return;
+      server = now.since;
       renewed = Date.now();
       router.refresh();
     };
-    if (!server) runningSince().then((now) => { server ||= now; });
+    if (!server) askServer().then((now) => { server ||= now?.since ?? ""; });
     if (Date.now() - renewed > 60_000) go();
     const t = setInterval(go, 60_000);
     document.addEventListener("visibilitychange", go);
