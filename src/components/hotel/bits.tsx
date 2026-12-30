@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { addDays, isDay } from "@/lib/dates";
 import { COLOURS, type Look } from "@/lib/types";
 import type { Counts as RoomCounts } from "@/lib/occupancy";
@@ -23,13 +23,13 @@ export function QuickButtons() {
   );
 }
 export function DayPicker({ day, go }: { day: string; go: (d: string) => void }) {
-  // keeps a half-typed date, and counts every quick click on the arrows, while the page still loads
-  const [typed, setTyped] = useState(day), [shown, setShown] = useState(day);
-  if (day !== shown) { setShown(day); setTyped(day); }
-  const to = (d: string) => { setTyped(d); if (isDay(d)) go(d); }, step = (n: number) => to(addDays(isDay(typed) ? typed : day, n));
+  // the box is ahead of the page while it loads, so a page that arrives late never changes a half-typed date or a quick click
+  const [typed, setTyped] = useState(day), [loading, start] = useTransition();
+  if (!loading && isDay(typed) && typed !== day) setTyped(day);
+  const to = (d: string) => { setTyped(d); if (isDay(d)) start(() => go(d)); }, step = (n: number) => to(addDays(isDay(typed) ? typed : day, n));
   return <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
     <button type="button" className="ar" aria-label="Previous day" onClick={() => step(-1)}>‹</button>
-    <input className="in" aria-label="Date" type="date" value={typed} onChange={(e) => to(e.target.value)} style={{ width: 150 }} />
+    <input className="in" aria-label="Date" type="date" value={typed} onChange={(e) => to(e.target.value)} onBlur={() => { if (!isDay(typed)) setTyped(day); }} style={{ width: 150 }} />
     <button type="button" className="ar" aria-label="Next day" onClick={() => step(1)}>›</button>
   </div>;
 }
