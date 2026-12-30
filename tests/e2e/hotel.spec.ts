@@ -548,7 +548,7 @@ test("after an update the page is not loaded again under an open window", async 
     await answer;
     await page.waitForTimeout(500);
   };
-  await page.route("**/online", (r) => r.fulfill({ status: 204, headers: { "X-Since": "another server" } }));
+  await page.route("**/online", (r) => r.fulfill({ status: 204, headers: { "X-Since": "another server", "X-Signed-In": "yes" } }));
   page.on("request", hear);
   await button("New Reservation").click();
   await look();
@@ -558,4 +558,24 @@ test("after an update the page is not loaded again under an open window", async 
   expect(asked.length).toBeGreaterThan(0);
   page.off("request", hear);
   await page.unroute("**/online");
+});
+
+test("when the sign-in ends after 12 hours, an open window stays and can still be saved", async () => {
+  await page.goto(HOTEL + "/rooms-view");
+  await page.waitForLoadState("networkidle");
+  await button("New Reservation").click();
+  await fill("New Reservation", { "Name:": "Long Shift" });
+  const kept = await page.context().cookies();
+  await page.context().clearCookies();
+  const answer = page.waitForResponse("**/online");
+  await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await answer;
+  await page.waitForTimeout(500);
+  await submit("New Reservation");
+  await expect(win("New Reservation")).toContainText("Your session has ended. Sign in again in a new tab");
+  await expect(win("New Reservation").getByLabel("Name:", { exact: true })).toHaveValue("Long Shift");
+  await page.context().addCookies(kept);
+  await submit("New Reservation");
+  await expect(win("Booking")).toContainText("Long Shift");
+  await page.keyboard.press("Escape");
 });

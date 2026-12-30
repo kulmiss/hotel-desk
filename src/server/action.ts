@@ -31,7 +31,7 @@ async function run<S extends z.ZodType, T>(schema: S, input: unknown, reads: boo
     return { ok: false, error: "Something went wrong. Nothing was saved. Please try again" };
   }
 }
-const ended: Result<never> = { ok: false, error: "Your session has ended. Sign in again" };
+const ended: Result<never> = { ok: false, error: "Your session has ended. Sign in again in a new tab, so that what you typed here stays" };
 
 /** A change inside one hotel. The person needs one of the permissions. */
 export function hotelAction<S extends z.ZodType, T = undefined>(
