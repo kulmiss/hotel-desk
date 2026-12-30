@@ -240,7 +240,7 @@ test("quick clicks and typing in the day picker", async () => {
   await expect(date).toHaveValue("2027-02-03");
   await expect(page).toHaveURL(/2027-02-03/);
   await expect(date).toHaveValue("2027-02-03");
-  await page.unroute("**/rooms-view?*");
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("files: upload bookings, then Excel, PDF and Download", async () => {
