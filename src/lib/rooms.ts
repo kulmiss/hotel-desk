@@ -1,7 +1,8 @@
 /** Reads "101-110, 201" into numbers. Returns null when the text is not valid. */
 export function parseRooms(text: string): number[] | null {
   const out = new Set<number>();
-  for (const part of text.split(/[,\s]+/).filter(Boolean)) {
+  // phones type a long dash, and people put spaces around it
+  for (const part of text.replace(/\s*[-\u2013\u2014]\s*/g, "-").split(/[,\s]+/).filter(Boolean)) {
     const m = part.match(/^(\d{1,6})(?:-(\d{1,6}))?$/);
     if (!m) return null;
     const a = +m[1], z = +(m[2] ?? m[1]);
