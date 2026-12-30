@@ -28,7 +28,7 @@ const show = (v: Cell) => (typeof v === "number" ? num(v) : v);
 
 export async function toPdf(s: Sheet) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-  const doc = new jsPDF({ orientation: s.head.length > 6 ? "landscape" : "portrait", format: s.head.length > 14 ? "a3" : "a4" });
+  const doc = new jsPDF({ compress: true, orientation: s.head.length > 6 ? "landscape" : "portrait", format: s.head.length > 14 ? "a3" : "a4" });
   doc.setFontSize(14);
   doc.text(s.title, 10, 12);
   autoTable(doc, {
