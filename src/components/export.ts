@@ -58,6 +58,9 @@ export function printElement(el: HTMLElement, title: string, paper?: { page: str
       // letters do not shrink exactly as much as asked, so look again
       for (let zoom = 1, i = 0; i < 5 && d.documentElement.scrollWidth > paper.width; i++) copy.style.zoom = String((zoom *= (paper.width / d.documentElement.scrollWidth) * 0.995));
     }
+    // the keyboard goes back to where it was, so Escape still closes the window
+    const before = document.activeElement as HTMLElement | null;
+    frame.contentWindow!.addEventListener("afterprint", () => { window.focus(); before?.focus(); });
     frame.contentWindow!.focus();
     frame.contentWindow!.print();
     setTimeout(() => frame.remove(), 60_000);

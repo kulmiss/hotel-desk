@@ -33,7 +33,7 @@ export function BookingDocument({ title, detail, close }: { title: DocumentTitle
       <div ref={paper} className="stack">
         <div className="ph"><div><strong style={{ fontSize: 18 }}>{hotel.name}</strong><div>{[hotel.city, hotel.phone].filter(Boolean).join(", ")}</div></div><h2 className="h1" style={{ fontSize: 24 }}>{title}</h2></div>
         <div className="two" style={{ gap: "2px 20px" }}>{info.map(([k, v]) => <div key={k} className="kv"><span>{k}</span><strong style={{ fontWeight: 500, overflowWrap: "anywhere" }}>: {v}</strong></div>)}</div>
-        <div>{documentLines(title, detail, hotel.currency, hotel.timeZone).map(([k, v, bold], i) => <div key={i} className="row between" style={{ padding: "8px 0", borderBottom: "1px solid #dfe3e5", fontWeight: bold ? 700 : 400 }}><span>{k}</span><span>{v}</span></div>)}</div>
+        <div>{documentLines(title, detail, hotel.currency, hotel.timeZone).map(([k, v, bold], i) => <div key={i} className="row between" style={{ flexWrap: "nowrap", breakInside: "avoid", padding: "8px 0", borderBottom: "1px solid #dfe3e5", fontWeight: bold ? 700 : 400 }}><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{k}</span><span style={{ flexShrink: 0, maxWidth: "65%", overflowWrap: "anywhere" }}>{v}</span></div>)}</div>
       </div>
       <div className="row end"><button type="button" className="btn" onClick={close}>← Back</button><button type="button" className="btn" onClick={() => printElement(paper.current!, `${title} ${b.ref}`)}>Print</button></div>
     </Dialog>

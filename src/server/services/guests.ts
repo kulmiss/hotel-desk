@@ -48,6 +48,8 @@ export async function saveGuest(ctx: HotelContext, id: string, g: Partial<GuestI
   if (g.name !== undefined && !g.name.trim()) throw new UserError("Name is required");
   if (!Object.keys(g).length) return;
   await inHotel(ctx, async (tx) => {
+    // Bill To starts as the guest's name, so it follows a corrected name
+    if (g.name) await tx`update bookings b set bill_to = ${g.name.trim()} from guests g where g.id = ${id} and b.guest_id = g.id and b.bill_to = g.name`;
     const [row] = await tx<{ name: string }[]>`update guests set ${tx({ ...g, ...(g.name ? { name: g.name.trim() } : {}) })} where id = ${id} returning name`;
     if (!row) throw new UserError("This guest no longer exists");
     await logHotel(tx, ctx, "Edit Guest", "", { guestName: row.name });
