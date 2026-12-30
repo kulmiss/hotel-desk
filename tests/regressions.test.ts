@@ -115,6 +115,13 @@ it("an old edit window cannot undo what another person changed", async () => {
   expect(await h.get(id)).toMatchObject({ roomNo: 102, nights: 4 });
 });
 
+it("an old Room Type window cannot remove a room that someone else added", async () => {
+  const h = await newHotel(), t = h.types.find((x) => x.name === "Single")!, seen = { name: "Single", rate: 1000, rooms: "101-103" };
+  await rooms.saveRoomType(h.ctx, t.id, { name: "Single", rate: 1000, rooms: "101-104" }, seen);
+  await refused(rooms.saveRoomType(h.ctx, t.id, { name: "Single", rate: 1100, rooms: "101-103" }, seen), "Someone else changed this Room Type");
+  await rooms.saveRoomType(h.ctx, t.id, { name: "Single", rate: 1100, rooms: "101-103" }, { ...seen, rooms: "101-104" });
+});
+
 describe("leaving late", () => {
   it("the late nights are shown as used, and nobody else gets them", async () => {
     const h = await newHotel(), id = await h.book(101, -3, 1, { name: "Late Guest" });

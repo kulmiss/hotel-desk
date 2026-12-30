@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireHotel } from "@/server/session";
 import { FILTERS, listBookings, today, type DateFilter } from "@/server/services/bookings";
+import { LiveRefresh } from "@/components/hotel/bits";
 import { FilterForm } from "@/components/ui";
 import { addDays, isDay } from "@/lib/dates";
 import { ReservationHead, ReservationTable, ReservationFiles } from "./ReservationTable";
@@ -13,7 +14,7 @@ export default async function ReservationPage({ params, searchParams }: PageProp
   const rows = [...(await listBookings(ctx, { from, to, by, cancelled }))];
   return (
     <>
-      <ReservationHead />
+      <LiveRefresh /><ReservationHead />
       <FilterForm width={140} values={{ from, to, by, cancelled }} fields={[
         { key: "from", label: "From Date:", kind: "date" }, { key: "to", label: "To Date:", kind: "date" }, { key: "by", label: "Filter Options:", kind: "select", options: Object.keys(FILTERS) }, { key: "cancelled", label: "Cancelled bookings", kind: "check" },
       ]}><ReservationFiles rows={rows} /></FilterForm>
