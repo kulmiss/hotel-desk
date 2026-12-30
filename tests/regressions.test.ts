@@ -331,3 +331,29 @@ it("bookings and services are not made twice either", async () => {
   expect((await h.get(stay)).services).toBe(10);
   expect(await bookings.listBookings(h.ctx, { from: h.day(0), to: h.day(3), by: "Checkin Date", cancelled: false })).toHaveLength(4);
 });
+
+it("Remove Duplicates keeps the photo id of the guest that stays, or takes the one of the copy", async () => {
+  const h = await newHotel(), png = (n: number) => Buffer.from(`89504e470d0a1a0a0${n}`, "hex");
+  for (const [name, mine, copy, left] of [["Both", 1, 2, 1], ["Only Copy", 0, 3, 3]] as const) {
+    await h.book(null, 20, 21, { name, phone: "0911222333" });
+    const [keep] = await guests.listGuests(h.ctx, name);
+    const [{ id: drop }] = await db()<{ id: string }[]>`insert into guests (hotel_id, name) values (${h.hotel.id}, ${name}) returning id`;
+    if (mine) await guests.savePhoto(h.ctx, keep.id, png(mine));
+    await guests.savePhoto(h.ctx, drop, png(copy));
+    expect(await guests.removeDuplicates(h.ctx)).toBe(1);
+    expect((await guests.readPhoto(h.ctx, keep.id))?.data).toEqual(png(left));
+  }
+});
+
+it("an old Room Type window is refused when only the rate, only the name or only the rooms changed", async () => {
+  const h = await newHotel(), t = h.types.find((x) => x.name === "Single")!, seen = { name: "Single", rate: 1000, rooms: "101-103" };
+  for (const other of [{ ...seen, rate: 1200 }, { ...seen, name: "Solo" }, { ...seen, rooms: "101-102" }]) {
+    await refused(rooms.saveRoomType(h.ctx, t.id, seen, other), "Someone else changed this Room Type");
+  }
+});
+
+it("a copy without an ID number is joined with the guest who has one, and two ID numbers are never joined", () => {
+  const g = (id: string, idNumber: string) => ({ id, name: "Hodan", phone: "0911", idNumber });
+  expect(guests.findDuplicates([g("a", ""), g("b", "EP1")])).toEqual([{ keep: "b", drop: ["a"] }]);
+  expect(guests.findDuplicates([g("a", "EP1"), g("b", "EP2"), g("c", "")])).toEqual([]);
+});
