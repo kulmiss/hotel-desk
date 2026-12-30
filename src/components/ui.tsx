@@ -59,7 +59,7 @@ export type FormSpec = {
   /** Changes other fields while one is typed, like a username made from a name. */
   auto?: (values: Values, key: string) => Values;
   submit: (values: Values) => Promise<Result<unknown>> | Result<unknown>;
-  /** Runs after it was saved. */
+  /** Loads the open windows again. Also after a refusal, which often means that another person changed something. */
   done?: () => void;
 };
 
@@ -71,10 +71,10 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
     setBusy(true);
     const r = await attempt(() => spec.submit(values));
     setBusy(false);
+    spec.done?.();
     if (!r.ok) return setError(r.error);
     if (r.message) say(r.message);
     close();
-    spec.done?.();
   };
   return (
     <Dialog label={spec.title} onClose={close}>

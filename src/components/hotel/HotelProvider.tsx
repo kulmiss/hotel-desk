@@ -25,7 +25,7 @@ type HotelUI = {
   /** Goes up after every change, so open windows load their booking again. */
   version: number; changed: () => void;
   openBooking: (id: string) => void; editBooking: (id: string, tab?: EditorTab) => void; newBooking: (p?: Preset) => void;
-  openDocument: (title: DocumentTitle, detail: BookingDetail) => void; openReceipt: (bookingId: string) => void;
+  openDocument: (title: DocumentTitle, detail: Pick<BookingDetail, "booking">) => void; openReceipt: (bookingId: string) => void;
   openLogs: (id: string) => void; openStays: (g: { id: string; name: string }) => void;
   payFor: (b: Pick<Booking, "id" | "balance">) => void; payAny: () => void; many: (kind: "Multi Booking" | "Groups") => void; outOfOrder: () => void;
 };
@@ -38,7 +38,7 @@ export const paymentFields: FieldDef[] = [
 ];
 
 export function HotelProvider({ hotel, serverTime, username, permissions, types, children }: { hotel: HotelInfo; serverTime: number; username: string; permissions: Permissions; types: RoomType[]; children: ReactNode }) {
-  const { say, form } = useUI(), [windows, setWindows] = useState<(Window & { key: number })[]>([]), [version, setVersion] = useState(0), next = useRef(0);
+  const { say, form } = useUI(), [windows, setWindows] = useState<(Window & { key: number })[]>([]), [version, setVersion] = useState(0), next = useRef(0), loading = useRef(false);
 
   // the clock of a reception computer can be wrong, so the day comes from the server
   const [ahead] = useState(() => serverTime - Date.now());
@@ -50,6 +50,15 @@ export function HotelProvider({ hotel, serverTime, username, permissions, types,
   const ui = useMemo<HotelUI>(() => {
     const open = (w: Window) => setWindows((list) => [...list, { ...w, key: ++next.current }]);
     const now = () => new Date(Date.now() + ahead), today = () => dayIn(hotel.timeZone, now()), changed = () => setVersion((v) => v + 1);
+    // always the newest amounts, because another person may have added a service or a payment
+    const paper = async (title: DocumentTitle, id: string) => {
+      // a double click opens one window
+      if (loading.current) return;
+      loading.current = true;
+      const r = await attempt(() => getBookingAction(hotel.slug, { id }));
+      loading.current = false;
+      if (r.ok) open({ k: "document", title, detail: r.data }); else say(r.error);
+    };
     const ready = () => { if (types.some((t) => t.rooms.length)) return true; say("Add a Room Type first"); return false; };
     const payFor: HotelUI["payFor"] = (b) => (b.balance <= 0 ? say("This booking is fully paid") : form({
       title: "Add Payment", note: `Balance : ${money(b.balance, hotel.currency)}`, fields: paymentFields, values: { type: "Cash", amount: String(b.balance), details: "", comments: "" }, done: changed,
@@ -59,11 +68,7 @@ export function HotelProvider({ hotel, serverTime, username, permissions, types,
       hotel, username, types, today, now, version, changed, can: (m, a = "view") => allows(permissions, m, a),
       openBooking: (id) => open({ k: "popup", id }), editBooking: (id, tab = "Edit Stay") => open({ k: "editor", id, tab }),
       newBooking: (preset) => { if (ready()) open({ k: "editor", id: null, tab: "Edit Stay", preset }); },
-      openDocument: (title, detail) => open({ k: "document", title, detail }),
-      openReceipt: async (id) => {
-        const r = await attempt(() => getBookingAction(hotel.slug, { id }));
-        if (r.ok) open({ k: "document", title: "Receipt", detail: r.data }); else say(r.error);
-      },
+      openDocument: (title, d) => paper(title, d.booking.id), openReceipt: (id) => paper("Receipt", id),
       openLogs: (id) => open({ k: "logs", id }), openStays: (g) => open({ k: "stays", ...g }), payFor,
       payAny: async () => {
         const r = await attempt(() => unpaidAction(hotel.slug, {}));
