@@ -338,6 +338,13 @@ test("every screen opens and fits on a phone", async () => {
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("link", { name: "Guests" }).click();
   await expect(page).toHaveURL(HOTEL + "/guests");
+  // pulling the page down loads it again on a phone, but not while somebody types in a window
+  const pull = () => page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY);
+  await page.goto(HOTEL + "/reservation");
+  expect(await pull()).toBe("auto");
+  await page.getByRole("button", { name: "Create Reservation" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await pull()).toBe("contain");
 });
 
 test("an amount is found with and without its comma", async () => {
