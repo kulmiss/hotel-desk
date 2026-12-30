@@ -398,6 +398,9 @@ test("a booking that stays open shows what another desk changed", async ({ brows
   await win("Booking").getByRole("button", { name: "Invoice", exact: true }).dblclick();
   await expect(win("Invoice")).toContainText(/Balance\s*\w+ 0\.00/);
   await expect(page.getByRole("dialog", { name: "Invoice" })).toHaveCount(1);
+  // printing must not keep the keyboard
+  await win("Invoice").getByRole("button", { name: "Print" }).click();
+  await page.waitForTimeout(1000);
   await page.keyboard.press("Escape");
   await win("Booking").getByRole("button", { name: "Add Payment" }).click();
   await submit("Add Payment");

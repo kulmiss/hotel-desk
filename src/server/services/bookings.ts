@@ -186,6 +186,8 @@ export async function editBooking(ctx: HotelContext, id: string, input: BookingI
       guest = keepNew(typed, wasGuest, now);
     }
     const name = guest.name.trim();
+    // Bill To starts as the guest's name, so it follows a corrected name
+    const billTo = i.billTo === old.billTo && old.billTo === old.guestName ? name : i.billTo.trim() || name;
     const here = old.status === "Checked in", gone = old.status === "Checked out";
     // a guest in the house keeps the room and arrival day; Exchange Room moves them
     const fixed = here || gone ? { checkIn: old.checkIn, roomTypeId: old.roomTypeId, roomId: old.roomId } : {};
@@ -210,7 +212,7 @@ export async function editBooking(ctx: HotelContext, id: string, input: BookingI
     else await tx`update guests set ${tx({ ...guest, name })} where id = ${guestId}`;
 
     await tx`update bookings set ${tx({
-      ...next, guestId, billTo: i.billTo.trim() || name, status: here || gone ? old.status : next.roomId ? "Assigned" : "Unassigned",
+      ...next, guestId, billTo, status: here || gone ? old.status : next.roomId ? "Assigned" : "Unassigned",
     })} where id = ${id}`;
     if (JSON.stringify(extraGuests) !== JSON.stringify(was?.extraGuests)) await saveExtraGuests(tx, ctx, id, extraGuests);
     await checkBill(tx, id);

@@ -226,3 +226,16 @@ describe("signing in", () => {
     await admin.addHotel("superadmin", { name: "Long", slug, city: "", phone: "", currency: "ETB", timeZone: "Africa/Nairobi", admin: "x", username: name, password: PASSWORD });
   });
 });
+
+it("Bill To follows a corrected name, but not when someone else pays", async () => {
+  const h = await newHotel(), id = await h.book(101, 0, 2, { name: "Mohmed" });
+  const other = await h.book(102, 0, 2, { name: "Hana", billTo: "Red Cross" });
+  const edit = (b: string, name: string, billTo: string) => bookings.editBooking(h.ctx, b, { ...h.stay(b === id ? 101 : 102, 0, 2), guest: bookings.blankGuest(name), billTo });
+  await edit(id, "Mohamed", "Mohmed");
+  expect(await h.get(id)).toMatchObject({ guestName: "Mohamed", billTo: "Mohamed" });
+  await guests.saveGuest(h.ctx, (await h.get(id)).guestId, { name: "Mohamed Ali" });
+  expect(await h.get(id)).toMatchObject({ guestName: "Mohamed Ali", billTo: "Mohamed Ali" });
+  await edit(other, "Hanna", "Red Cross");
+  await guests.saveGuest(h.ctx, (await h.get(other)).guestId, { name: "Hanna B" });
+  expect(await h.get(other)).toMatchObject({ guestName: "Hanna B", billTo: "Red Cross" });
+});
