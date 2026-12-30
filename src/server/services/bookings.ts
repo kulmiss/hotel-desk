@@ -7,7 +7,7 @@ import { addPaymentIn, type PaymentInput } from "./payments";
 import { addDays, dayIn, daysBetween, showDay } from "@/lib/dates";
 import { money, round2 } from "@/lib/money";
 import { UserError } from "@/lib/result";
-import { lateNights, type Booking, type BookingDetail, type Payment, type Service } from "@/lib/types";
+import { lateNights, type Booking, type BookingDetail, type Guest, type Payment, type Service } from "@/lib/types";
 
 export type BookingInput = {
   checkIn: string; checkOut: string; roomTypeId: string; roomId: string | null;
@@ -166,12 +166,26 @@ async function checkBill(tx: Tx, id: string) {
 
 /** What the edit window showed when it was opened. */
 export type Seen = Pick<BookingInput, "checkIn" | "checkOut" | "roomTypeId" | "roomId" | "rate">;
-export async function editBooking(ctx: HotelContext, id: string, { guest, extraGuests, ...i }: BookingInput, seen?: Seen) {
-  const name = guest.name.trim();
-  if (!name) throw new UserError("Name is required");
+/** The other fields as they were when the edit window was opened. */
+export type Was = Pick<BookingInput, "pax" | "mealPlan" | "segment" | "paymentMode" | "billTo" | "specialRequest" | "guest" | "extraGuests">;
+/** A field that this person did not touch keeps what another person saved meanwhile. */
+const keepNew = <T extends object>(mine: T, was: Partial<T>, now: Partial<T>): T =>
+  Object.fromEntries(Object.entries(mine).map(([k, v]) => [k, k in was && k in now && was[k as keyof T] === v ? now[k as keyof T] : v])) as T;
+
+export async function editBooking(ctx: HotelContext, id: string, input: BookingInput, seen?: Seen, was?: Was) {
+  if (!input.guest.name.trim()) throw new UserError("Name is required");
   await inHotel(ctx, async (tx) => {
     const old = await lockBooking(tx, id);
     refuseClosed(old);
+    const { guest: typed, extraGuests, ...rest } = input;
+    let i = rest, guest = typed;
+    if (was) {
+      const { guest: wasGuest, ...wasRest } = was;
+      const [now] = await tx<Guest[]>`select ${tx([...guestColumns])} from guests where id = ${old.guestId} for update`;
+      i = keepNew(rest, wasRest, old);
+      guest = keepNew(typed, wasGuest, now);
+    }
+    const name = guest.name.trim();
     const here = old.status === "Checked in", gone = old.status === "Checked out";
     // a guest in the house keeps the room and arrival day; Exchange Room moves them
     const fixed = here || gone ? { checkIn: old.checkIn, roomTypeId: old.roomTypeId, roomId: old.roomId } : {};
@@ -198,7 +212,7 @@ export async function editBooking(ctx: HotelContext, id: string, { guest, extraG
     await tx`update bookings set ${tx({
       ...next, guestId, billTo: i.billTo.trim() || name, status: here || gone ? old.status : next.roomId ? "Assigned" : "Unassigned",
     })} where id = ${id}`;
-    await saveExtraGuests(tx, ctx, id, extraGuests);
+    if (JSON.stringify(extraGuests) !== JSON.stringify(was?.extraGuests)) await saveExtraGuests(tx, ctx, id, extraGuests);
     await checkBill(tx, id);
     const b = await getBooking(tx, id), changes = [
       old.checkIn !== b.checkIn || old.checkOut !== b.checkOut ? `Dates ${showDay(old.checkIn)}-${showDay(old.checkOut)} to ${showDay(b.checkIn)}-${showDay(b.checkOut)}` : "",

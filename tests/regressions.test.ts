@@ -115,6 +115,19 @@ it("an old edit window cannot undo what another person changed", async () => {
   expect(await h.get(id)).toMatchObject({ roomNo: 102, nights: 4 });
 });
 
+it("two people editing the same booking keep each other's changes", async () => {
+  const h = await newHotel(), id = await h.book(101, 0, 2, { name: "Sara Two" }), first = await bookings.bookingDetail(h.ctx, id);
+  const { pax, mealPlan, segment, paymentMode, billTo, specialRequest } = first.booking, guest = bookings.blankGuest("Sara Two");
+  const was = { pax, mealPlan, segment, paymentMode, billTo, specialRequest, guest, extraGuests: [] }, base = { ...h.stay(101, 0, 2), ...was };
+  await bookings.editBooking(h.ctx, id, { ...base, specialRequest: "Baby bed", guest: { ...guest, phone: "0911" }, extraGuests: [{ name: "Omar", idNumber: "" }] }, undefined, was);
+  await bookings.editBooking(h.ctx, id, { ...base, pax: 3, guest: { ...guest, email: "s@x.et" } }, undefined, was);
+  const d = await bookings.bookingDetail(h.ctx, id);
+  expect(d.booking).toMatchObject({ pax: 3, specialRequest: "Baby bed", phone: "0911", email: "s@x.et" });
+  expect(d.extraGuests).toHaveLength(1);
+  await guests.saveGuest(h.ctx, d.guest.id, { country: "Ethiopia" });
+  expect((await bookings.bookingDetail(h.ctx, id)).guest).toMatchObject({ name: "Sara Two", phone: "0911", country: "Ethiopia" });
+});
+
 it("an old Room Type window cannot remove a room that someone else added", async () => {
   const h = await newHotel(), t = h.types.find((x) => x.name === "Single")!, seen = { name: "Single", rate: 1000, rooms: "101-103" };
   await rooms.saveRoomType(h.ctx, t.id, { name: "Single", rate: 1000, rooms: "101-104" }, seen);

@@ -58,6 +58,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     return { ...guestValues(), checkIn, checkOut: addDays(checkIn, 1), roomTypeId: type.id, roomId: preset?.roomId ?? "", mealPlan: "CP", pax: "1", segment: "Walk-in", billTo: "", paymentMode: "Pay at Hotel", rate: preset?.complimentary ? "0" : String(type.rate), specialRequest: "" };
   });
   const [seen] = useState(b && { checkIn: b.checkIn, checkOut: b.checkOut, roomTypeId: b.roomTypeId, roomId: b.roomId, rate: b.rate });
+  const [was] = useState(b && { pax: b.pax, mealPlan: b.mealPlan, segment: b.segment, paymentMode: b.paymentMode, billTo: b.billTo, specialRequest: b.specialRequest, guest: guestValues(d.guest), extraGuests: d.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) } as Parameters<typeof editBookingAction>[1]["was"]);
   const [extra, setExtra] = useState(d?.extraGuests.map(({ name, idNumber }) => ({ name, idNumber })) ?? []);
   const [free, setFree] = useState<{ id: string; number: number }[] | null>(null), [badNights, setBadNights] = useState<string | null>(null), [known, setKnown] = useState<Guest[]>([]), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const here = b?.status === "Checked in", gone = b?.status === "Checked out", locked = here || gone;
@@ -106,7 +107,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     if (!name) return setError("Name is required");
     const input = { ...v, extraGuests: extra, complimentary: b?.complimentary ?? !!preset?.complimentary, guest: pickGuest(v) } as unknown as Parameters<typeof createBookingAction>[1];
     setBusy(true);
-    const r = b ? await attempt(() => editBookingAction(slug, { id: b.id, booking: input, seen })) : await attempt(() => createBookingAction(slug, input));
+    const r = b ? await attempt(() => editBookingAction(slug, { id: b.id, booking: input, seen, was })) : await attempt(() => createBookingAction(slug, input));
     setBusy(false);
     if (!r.ok) return setError(r.error);
     say(r.message ?? "Saved");
