@@ -14,7 +14,9 @@ export default async function ReservationPage({ params, searchParams }: PageProp
   const rows = [...(await listBookings(ctx, { from, to, by, cancelled }))];
   return (
     <>
-      <LiveRefresh /><ReservationHead />
+      {/* a list of many months is too much to load again every minute */}
+      {rows.length <= 2000 && <LiveRefresh />}
+      <ReservationHead />
       <FilterForm width={140} values={{ from, to, by, cancelled }} fields={[
         { key: "from", label: "From Date:", kind: "date" }, { key: "to", label: "To Date:", kind: "date" }, { key: "by", label: "Filter Options:", kind: "select", options: Object.keys(FILTERS) }, { key: "cancelled", label: "Cancelled bookings", kind: "check" },
       ]}><ReservationFiles rows={rows} /></FilterForm>
