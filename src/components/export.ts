@@ -38,20 +38,26 @@ export async function toPdf(s: Sheet) {
   doc.save(`${fileName(s.title)}.pdf`);
 }
 
-/** Prints only this element, with the page's own styles. */
-export function printElement(el: HTMLElement, title: string) {
+/** Prints only this element, with the page's own styles. "paper" is for tables: the width of the paper in pixels. The table shrinks to fit it, and its total is only on the last page. */
+export function printElement(el: HTMLElement, title: string, paper?: { page: string; width: number }) {
   const frame = document.createElement("iframe");
-  frame.style.cssText = "position:fixed;width:0;height:0;border:0";
+  frame.style.cssText = "position:fixed;left:-9999px;width:0;height:0;border:0";
   document.body.append(frame);
   const d = frame.contentDocument!;
   document.querySelectorAll('style, link[rel="stylesheet"]').forEach((n) => d.head.append(d.importNode(n, true)));
   const extra = d.createElement("style");
-  extra.textContent = "body{background:#fff;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.noprint{display:none!important}";
+  extra.textContent = "body{background:#fff;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.noprint{display:none!important}" + (paper ? `@page{size:${paper.page};margin:10mm}body{padding:0}tfoot{display:table-row-group}` : "");
   d.head.append(extra);
   d.title = title;
-  d.body.append(d.importNode(el, true));
+  const copy = d.importNode(el, true);
+  d.body.append(copy);
   // wait for the stylesheets of the new page
   setTimeout(() => {
+    if (paper) {
+      frame.style.width = `${paper.width}px`;
+      // letters do not shrink exactly as much as asked, so look again
+      for (let zoom = 1, i = 0; i < 5 && d.documentElement.scrollWidth > paper.width; i++) copy.style.zoom = String((zoom *= (paper.width / d.documentElement.scrollWidth) * 0.995));
+    }
     frame.contentWindow!.focus();
     frame.contentWindow!.print();
     setTimeout(() => frame.remove(), 60_000);
@@ -72,5 +78,5 @@ export function printSheet(s: Sheet) {
   s.rows.forEach((r) => add(body, r, "td"));
   if (s.foot) add(t.createTFoot(), s.foot, "td");
   box.append(h, t);
-  printElement(box, s.title);
+  printElement(box, s.title, s.head.length > 8 ? { page: "A4 landscape", width: 1040 } : { page: "A4 portrait", width: 710 });
 }

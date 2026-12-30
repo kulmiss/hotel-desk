@@ -417,3 +417,21 @@ test("scrolling with the mouse never changes an amount", async () => {
   await expect.poll(() => win("New Reservation").evaluate((d) => d.scrollTop)).toBeGreaterThan(0);
   await expect(rate).toHaveValue("1000");
 });
+
+test("every column of a wide report fits on the paper", async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(HOTEL + "/reports?kind=Arrival+Report");
+  await page.evaluate(() => {
+    const real = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")!;
+    Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+      configurable: true,
+      get() {
+        const w = real.get!.call(this) as Window;
+        w.print = () => { const d = w.document.documentElement; document.body.dataset.paper = `${d.querySelectorAll("th").length} columns, ${d.scrollWidth <= w.innerWidth ? "all fit" : "cut off"}`; };
+        return w;
+      },
+    });
+  });
+  await button("Print").click();
+  await expect(page.locator("body")).toHaveAttribute("data-paper", "23 columns, all fit");
+});
