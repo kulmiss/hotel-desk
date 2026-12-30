@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { availableRoomsAction, createBookingAction, deleteServiceAction, editBookingAction, findGuestsAction, getBookingAction, setDiscountAction, uploadPhotoAction } from "@/actions/hotel";
 import { DataTable } from "@/components/DataTable";
-import { attempt, Dialog, Fields, useUI, type FieldDef, type Values } from "@/components/ui";
+import { attempt, keepTrying, Dialog, Fields, useUI, type FieldDef, type Values } from "@/components/ui";
 import { APP_NAME, GENDERS, ID_TYPES, MEAL_PLANS, PAYMENT_MODES, SEGMENTS } from "@/config/app";
 import { addDays, daysBetween, isDay, showDay, showTime } from "@/lib/dates";
 import { money, num, round2 } from "@/lib/money";
@@ -27,6 +27,7 @@ export function BookingEditor({ id, firstTab, preset, close }: { id: string | nu
           <button type="button" className="btn" onClick={close}>← Back</button>
         </div>
       </div>
+      {d && error && <p className="note err" role="alert">{error}</p>}
       {id && !d ? <p className="note" role={error ? "alert" : undefined}>{error ?? "Loading..."}</p> : (
         <>
           {/* stays mounted, so typed text is not lost when looking at another tab */}
@@ -71,7 +72,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
   useEffect(() => {
     if (locked || !datesOk) return;
     let live = true;
-    attempt(() => availableRoomsAction(slug, { typeId, from, to, skipBooking: b?.id ?? null })).then((r) => {
+    keepTrying(() => availableRoomsAction(slug, { typeId, from, to, skipBooking: b?.id ?? null }), () => live).then((r) => {
       if (!live || !r.ok) return;
       setGot({ asked: `${typeId} ${from} ${to}`, rooms: r.data });
       setV((o) => (o.roomId && !r.data.some((x) => x.id === o.roomId) ? { ...o, roomId: "" } : o));
@@ -111,6 +112,7 @@ function StayForm({ d, preset, close, showServices }: { d?: BookingDetail; prese
     if (!name) return setError("Name is required");
     const input = { ...v, extraGuests: extra, complimentary: b?.complimentary ?? !!preset?.complimentary, guest: pickGuest(v) } as unknown as Parameters<typeof createBookingAction>[1];
     setBusy(true);
+    setError("");
     const r = b ? await attempt(() => editBookingAction(slug, { id: b.id, booking: input, seen, was })) : await attempt(() => createBookingAction(slug, { ...input, once }));
     setBusy(false);
     if (!r.ok) return setError(r.error);

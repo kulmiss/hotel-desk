@@ -66,7 +66,7 @@ const List = ({ rows }: { rows: [string, string | number][] }) => (
 
 export function BookingPopup({ id, close }: { id: string; close: () => void }) {
   const h = useHotel(), a = useBookingActions(), { data: d, error } = useLoad(() => getBookingAction(h.hotel.slug, { id }), `${id} ${h.version}`), b = d?.booking;
-  if (!d || !b) return <Dialog label="Booking" onClose={close} light outside width={800}><p className="note" role={error ? "alert" : undefined}>{error ?? "Loading..."}</p></Dialog>;
+  if (!d || !b) return <Dialog label="Booking" onClose={close} light outside width={800}><p className="note" role={error ? "alert" : undefined}>{error ?? "Loading..."}</p>{error && <div className="row end"><button type="button" className="btn" onClick={close}>← Back</button></div>}</Dialog>;
   const edit = h.can("Reservation", "edit"), coming = b.status === "Assigned" || b.status === "Unassigned", here = b.status === "Checked in", closed = b.status === "Cancelled" || b.status === "No Show", late = lateNights(b, h.today());
   const buttons: [string, () => void, boolean][] = [
     ["Check in", () => a.checkIn(b), coming && edit],
@@ -84,6 +84,7 @@ export function BookingPopup({ id, close }: { id: string; close: () => void }) {
   return (
     <Dialog label="Booking" onClose={close} light outside width={800} className="dlg pop">
       <div style={{ background: "#fff" }}>
+        {error && <p className="note err" role="alert" style={{ margin: 0 }}>{error}</p>}
         <div style={{ padding: "6px 10px 12px", background: "#37799d", color: "#fff" }}>
           <div className="row between">
             <strong className="row" style={{ fontSize: 19, fontWeight: 500, gap: 6 }}><Icon name="people" size={20} />{b.guestName}</strong>

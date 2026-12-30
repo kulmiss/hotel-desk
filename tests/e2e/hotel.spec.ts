@@ -469,3 +469,24 @@ test("Submit pressed again after a lost answer saves the money once", async () =
   await page.goto(HOTEL + "/expenses");
   await expect(row("Lost Answer")).toHaveCount(1);
 });
+
+test("without internet the screen stays, and the booking window comes back by itself", async () => {
+  await page.goto(HOTEL + "/rooms-view");
+  await button("New Reservation").click();
+  await fill("New Reservation", { "Name:": "Still Typing" });
+  await page.context().setOffline(true);
+  const look = () => page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await look();
+  await page.waitForTimeout(1000);
+  await expect(win("New Reservation").getByLabel("Name:", { exact: true })).toHaveValue("Still Typing");
+  await page.context().setOffline(false);
+  await page.keyboard.press("Escape");
+
+  await page.goto(HOTEL + "/reservation");
+  await page.context().setOffline(true);
+  await button("Two Desks").first().click();
+  await expect(win("Booking")).toContainText("Could not reach the server. Trying again...");
+  await page.context().setOffline(false);
+  await expect(win("Booking")).toContainText("Booking ID");
+  problems.splice(0);
+});

@@ -133,10 +133,10 @@ const bookingRow = z.object({
   roomType: z.string().min(1, "Category is required"), room: z.preprocess(empty, z.coerce.number("Room No. is not a number").int("Room No. is not a number").nullable()),
   checkIn: csvDay("CheckIn"), checkOut: csvDay("CheckOut"), rate: z.preprocess(empty, z.nullable(f.positive("Rate"))), pax: f.booking.shape.pax,
 });
-export const uploadBookingsAction = hotelAction([["Reservation", "add"]], csv, async (ctx, i) => {
+export const uploadBookingsAction = hotelAction([["Reservation", "add"]], csv.extend({ once: f.once }), async (ctx, i) => {
   const list = rows(i.csv, ["Customer Name", "CheckIn", "CheckOut", "Category"], 500).map((r, n) => check(n, bookingRow, {
     name: r["customer name"], phone: whole(n, "Phone", r.phone), email: r.email ?? "", roomType: r.category, room: r["room no."] ?? "",
     checkIn: r.checkin, checkOut: r.checkout, rate: (r.rate ?? "").replace(/,(?=\d{3}(\D|$))/g, ""), pax: r.guests || "1",
   }));
-  return { message: `${await bookings.importBookings(ctx, list)} bookings uploaded`, ...none };
+  return { message: `${await bookings.importBookings(ctx, list, i.once)} bookings uploaded`, ...none };
 });

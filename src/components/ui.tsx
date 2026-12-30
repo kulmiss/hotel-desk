@@ -73,6 +73,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
+    setError("");
     const r = await attempt(() => spec.submit(values, once));
     setBusy(false);
     spec.done?.();
@@ -102,7 +103,17 @@ export async function attempt<T>(work: () => Promise<Result<T>> | Result<T>): Pr
     return await work();
   } catch (e) {
     if (isOldPage(e)) return { ok: false, error: "The system was updated. Reload this page and try again" };
-    return { ok: false, error: "Could not reach the server. Check the internet and try again" };
+    return { ok: false, error: "Could not reach the server. Check the internet and try again", lost: true };
+  }
+}
+/** For reading: tries again every 2 seconds until the internet is back, as long as somebody still looks at it. */
+export async function keepTrying<T>(work: () => Promise<Result<T>>, wanted: () => boolean, waiting?: () => void): Promise<Result<T>> {
+  for (;;) {
+    const r = await attempt(work);
+    if (r.ok || !r.lost || !wanted()) return r;
+    waiting?.();
+    await new Promise((ok) => setTimeout(ok, 2000));
+    if (!wanted()) return r;
   }
 }
 

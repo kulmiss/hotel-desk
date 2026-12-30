@@ -10,14 +10,14 @@ function decode(data: ArrayBuffer) {
   try { return new TextDecoder("utf-8", { fatal: true }).decode(data); } catch { return new TextDecoder("windows-1252").decode(data); }
 }
 
-export function UploadCsv({ send, columns }: { send: (csv: string) => Promise<Result>; columns: string }) {
+export function UploadCsv({ send, columns }: { send: (csv: string, once?: string) => Promise<Result>; columns: string }) {
   const { say, form } = useUI(), file = useRef<HTMLInputElement>(null);
   const read = async (f?: File) => {
     if (!f) return;
     if (f.size > 3_000_000) return say("The file is too large");
     if (!/\.csv$/i.test(f.name)) return say("Choose a .csv file. In Excel use Save As, CSV UTF-8");
     const csv = decode(await f.arrayBuffer());
-    form({ title: `Upload ${f.name}`, note: `The file needs these columns: ${columns}. If one row is wrong, nothing is saved.`, fields: [], values: {}, submitLabel: "Upload", submit: () => send(csv) });
+    form({ title: `Upload ${f.name}`, note: `The file needs these columns: ${columns}. If one row is wrong, nothing is saved.`, fields: [], values: {}, submitLabel: "Upload", submit: (_, once) => send(csv, once) });
   };
   return (
     <>
