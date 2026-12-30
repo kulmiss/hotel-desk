@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { addDays, isDay } from "@/lib/dates";
+import { reachable } from "@/lib/online";
 import { COLOURS, type Look } from "@/lib/types";
 import type { Counts as RoomCounts } from "@/lib/occupancy";
 import { useHotel } from "./HotelProvider";
@@ -44,8 +45,7 @@ export function useLiveRefresh() {
     // a refresh without internet would replace the screen, and everything typed on it, with the browser's error page
     const go = async () => {
       if (document.visibilityState !== "visible") return;
-      const there = await fetch("/online", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((r) => r.status === 204, () => false);
-      if (there && live) { renewed = Date.now(); router.refresh(); }
+      if (await reachable() && live) { renewed = Date.now(); router.refresh(); }
     };
     if (Date.now() - renewed > 60_000) go();
     const t = setInterval(go, 60_000);

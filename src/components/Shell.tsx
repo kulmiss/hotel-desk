@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { useUI } from "./ui";
 import { changePasswordAction, signOutAction } from "@/actions/auth";
 import { APP_NAME, APP_VERSION } from "@/config/app";
+import { NO_SERVER, reachable } from "@/lib/online";
 
 export type MenuGroup = { label: string; icon: string; items: { label: string; href: string; icon: string }[] };
 
@@ -25,6 +26,11 @@ export function Shell({ place, me, groups, visiting, children }: {
     addEventListener("pointerdown", away);
     return () => { removeEventListener("keydown", esc); removeEventListener("pointerdown", away); };
   }, [user]);
+  // without internet the person must know that they are still signed in
+  const signOut = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await reachable()) startTransition(signOutAction); else say(`You are still signed in. ${NO_SERVER}`);
+  };
   const changePassword = () => {
     setUser(false);
     form({
@@ -72,7 +78,7 @@ export function Shell({ place, me, groups, visiting, children }: {
               <div style={{ padding: 18, textAlign: "center", background: "#14713c", color: "#fff" }}><strong style={{ fontSize: 18 }}>{place.name}</strong><div>Logged in as {me.username}</div><div>{me.role}</div></div>
               <div className="row between" style={{ padding: 10 }}>
                 <button type="button" className="btn lite" onClick={changePassword}>Change Password</button>
-                <form action={signOutAction}><button className="btn lite">Signout</button></form>
+                <form action={signOutAction} onSubmit={signOut}><button className="btn lite">Signout</button></form>
               </div>
             </div>
           )}

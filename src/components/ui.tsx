@@ -1,6 +1,7 @@
 "use client";
 import { unstable_isUnrecognizedActionError as isOldPage, usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type WheelEvent } from "react";
+import { NO_SERVER } from "@/lib/online";
 import type { Result } from "@/lib/result";
 
 // ----- one form field
@@ -103,7 +104,7 @@ export async function attempt<T>(work: () => Promise<Result<T>> | Result<T>): Pr
     return await work();
   } catch (e) {
     if (isOldPage(e)) return { ok: false, error: "The system was updated. Reload this page and try again" };
-    return { ok: false, error: "Could not reach the server. Check the internet and try again", lost: true };
+    return { ok: false, error: NO_SERVER, lost: true };
   }
 }
 /** For reading: tries again every 2 seconds until the internet is back, as long as somebody still looks at it. */
