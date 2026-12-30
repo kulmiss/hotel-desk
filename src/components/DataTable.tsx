@@ -34,11 +34,21 @@ function text<R>(c: Column<R>, r: R) {
   return v == null ? "" : typeof v === "number" ? num(v) : v;
 }
 
-/** 3,800 is also found by typing 3800, and a phone however its digits are written. */
-function has<R>(c: Column<R>, r: R, words: string) {
-  const shown = text(c, r), phone = phoneQuery(words);
-  return shown.toLowerCase().includes(words) || (typeof c.value(r) === "number" ? String(c.value(r)).includes(words) : !!phone && phoneQuery(shown).includes(phone));
+/** What a search looks through. Dates and amounts are slow to write out, so a row is written once and not again for every letter. */
+type Words = { shown: string; number: string };
+const written = new WeakMap<object, WeakMap<object, Words[]>>();
+function wordsOf<R>(columns: Column<R>[], r: R): Words[] {
+  let rows = written.get(columns);
+  if (!rows) written.set(columns, (rows = new WeakMap()));
+  let list = rows.get(r as object);
+  if (!list) rows.set(r as object, (list = columns.map((c) => { const v = c.value(r); return { shown: text(c, r), number: typeof v === "number" ? String(v) : "" }; })));
+  return list;
 }
+/** 3,800 is also found by typing 3800, and a phone however its digits are written. */
+const finder = (typed: string) => {
+  const words = typed.trim().toLowerCase(), phone = phoneQuery(words);
+  return ({ shown, number }: Words) => shown.toLowerCase().includes(words) || (number ? number.includes(words) : !!phone && phoneQuery(shown).includes(phone));
+};
 /** One table cell for the clipboard. A spreadsheet must not run it as a formula or split it. */
 const plain = (v: Cell) => (typeof v === "number" ? v : v.replace(/\s+/g, " ").replace(/^(?=[=@])/, "'"));
 
@@ -51,11 +61,11 @@ export function DataTable<R>({ title, columns, rows, rowKey, actions, size: firs
   const isNumber = (c: Column<R>) => !!(c.numeric || c.sum);
 
   const found = useMemo(() => {
-    const words = q.trim().toLowerCase(), active = Object.entries(filters).filter(([, v]) => v);
-    const list = rows.filter((r) => (!words || columns.some((c) => has(c, r, words))) && active.every(([i, v]) => {
-      const c = columns[+i], t = text(c, r);
-      return c.pick ? t === v : has(c, r, v.trim().toLowerCase());
-    }));
+    const hit = finder(q), active = Object.entries(filters).filter(([, v]) => v).map(([i, v]) => ({ i: +i, v, hit: finder(v) }));
+    const list = !q.trim() && !active.length ? [...rows] : rows.filter((r) => {
+      const cells = wordsOf(columns, r);
+      return (!q.trim() || cells.some(hit)) && active.every((f) => (columns[f.i].pick ? cells[f.i].shown === f.v : f.hit(cells[f.i])));
+    });
     const c = sort && columns[sort.col];
     if (!c) return list;
     return [...list].sort((a, b) => {
