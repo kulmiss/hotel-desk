@@ -44,10 +44,9 @@ A rule the person can fix is thrown as `UserError`, and its message is shown to 
 
 Dashboard, Stay View, Rooms View, Reservation and Room Types ask the server for new data every minute (`useLiveRefresh` in `src/components/hotel/bits.tsx`).
 
-They first ask `/online`, a very small answer. While a window is open they do **not** refresh when:
+They first ask `/online`, a very small answer. Without that answer they do **not** refresh. They also wait while a window is open and:
 
-- the server cannot be reached
-- the server was updated or restarted
-- the person is no longer signed in
+- the server was updated or restarted, or
+- the person is no longer signed in.
 
 In these cases the browser would load another page, and everything typed in the window would be gone. Submit then says what happened.
