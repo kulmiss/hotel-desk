@@ -51,3 +51,7 @@ Guests and bookings can be uploaded as CSV files. If one row is wrong, the messa
 | Bookings | Customer Name, CheckIn, CheckOut, Category | 500 |
 
 Dates are written as `2026-12-28`, and Category is the room type. Excel changes dates and long numbers when it saves a CSV file. Set those columns to Text before you type in them.
+
+## Names on papers
+
+Bill To starts as the guest's name. When a misspelled name is corrected, Bill To, Expenses and the Income Report follow it. Bill To stays when someone else pays, for example a company, or a group when one of its rooms gets the name of the real guest. Logs keep the name from the day they were written.

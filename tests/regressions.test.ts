@@ -237,6 +237,11 @@ it("Bill To follows a corrected name, but not when someone else pays", async () 
   expect(await h.get(id)).toMatchObject({ guestName: "Mohamed", billTo: "Mohamed" });
   await guests.saveGuest(h.ctx, (await h.get(id)).guestId, { name: "Mohamed Ali" });
   expect(await h.get(id)).toMatchObject({ guestName: "Mohamed Ali", billTo: "Mohamed Ali" });
+  // one guest of a group is another person, and the group still pays
+  await bookings.createMany(h.ctx, { kind: "Groups", name: "Lake Tours", phone: "", roomTypeId: h.types[0].id, rooms: 2, checkIn: h.day(5), checkOut: h.day(6) });
+  const [{ id: one, roomId }] = await db()<{ id: string; roomId: string }[]>`select id, room_id as "roomId" from bookings where bill_to = 'Lake Tours' and hotel_id = ${h.hotel.id} order by ref limit 1`;
+  await bookings.editBooking(h.ctx, one, { ...h.stay(null, 5, 6, { name: "Abel", billTo: "Lake Tours" }), roomId });
+  expect(await h.get(one)).toMatchObject({ guestName: "Abel", billTo: "Lake Tours" });
   // the money lists show the corrected name too
   const days = { from: h.today, to: h.today };
   expect((await payments.listMoney(h.ctx, { ...days, kind: "All", type: "All" })).map((p) => p.guest)).toEqual(["Mohamed Ali"]);
