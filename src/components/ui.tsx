@@ -120,10 +120,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const el = box.current;
     if (!toast || !el) return;
-    // a popover is drawn above every open window
-    if (el.matches(":popover-open")) el.hidePopover();
-    el.showPopover();
-    const t = setTimeout(() => el.matches(":popover-open") && el.hidePopover(), 4000);
+    // a popover is drawn above every open window; browsers from before 2024 do not have it, and show the message under the window
+    const over = typeof el.showPopover === "function", hide = () => { if (!over) el.style.display = "none"; else if (el.matches(":popover-open")) el.hidePopover(); };
+    hide();
+    if (over) el.showPopover(); else el.style.display = "block";
+    const t = setTimeout(hide, 4000);
     return () => clearTimeout(t);
   }, [toast]);
   const ui = useMemo<UI>(() => ({ say, form }), [say, form]);
@@ -131,7 +132,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={ui}>
       {children}
       {forms.map((f) => <FormDialog key={f.id} spec={f.spec} close={() => setForms((x) => x.filter((y) => y.id !== f.id))} />)}
-      <div ref={box} popover="manual" role="status" className="toast">{toast?.text}</div>
+      <div ref={box} popover="manual" role="status" className="toast" style={toast ? undefined : { display: "none" }}>{toast?.text}</div>
     </Context.Provider>
   );
 }
