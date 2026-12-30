@@ -61,18 +61,19 @@ export type FormSpec = {
   title: string; fields: FieldDef[]; values: Values; note?: string; submitLabel?: string;
   /** Changes other fields while one is typed, like a username made from a name. */
   auto?: (values: Values, key: string) => Values;
-  submit: (values: Values) => Promise<Result<unknown>> | Result<unknown>;
+  /** "once" stays the same while the window is open, so the server can tell a second try from a second payment. */
+  submit: (values: Values, once?: string) => Promise<Result<unknown>> | Result<unknown>;
   /** Loads the open windows again. Also after a refusal, which often means that another person changed something. */
   done?: () => void;
 };
 
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
-  const say = useSay(), [values, setValues] = useState(spec.values), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const say = useSay(), [values, setValues] = useState(spec.values), [error, setError] = useState(""), [busy, setBusy] = useState(false), [once] = useState(() => crypto.randomUUID?.());
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    const r = await attempt(() => spec.submit(values));
+    const r = await attempt(() => spec.submit(values, once));
     setBusy(false);
     spec.done?.();
     if (!r.ok) return setError(r.error);

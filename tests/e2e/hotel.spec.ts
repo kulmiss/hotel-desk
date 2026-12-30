@@ -453,3 +453,19 @@ test("every column of a wide report fits on the paper", async () => {
   await button("Print").click();
   await expect(page.locator("body")).toHaveAttribute("data-paper", "23 columns, all fit");
 });
+
+test("Submit pressed again after a lost answer saves the money once", async () => {
+  await page.goto(HOTEL + "/expenses");
+  await button("Deposit").click();
+  await fill("Deposit", { Name: "Lost Answer", Amount: "12" });
+  let sent = 0;
+  await page.route("**/expenses", async (r) => { if (r.request().method() !== "POST" || sent++) return r.continue(); await r.fetch(); await r.abort(); });
+  await submit("Deposit");
+  await expect(win("Deposit")).toContainText("Could not reach the server");
+  await submit("Deposit");
+  await said("Deposit: saved");
+  await page.unrouteAll({ behavior: "wait" });
+  problems.splice(0);
+  await page.goto(HOTEL + "/expenses");
+  await expect(row("Lost Answer")).toHaveCount(1);
+});

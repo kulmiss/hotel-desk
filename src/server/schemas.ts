@@ -22,6 +22,8 @@ export const guest = z.object({
   email: z.union([z.literal(""), z.email("Email is not valid")]), dateOfBirth: optionalDay, gender: z.enum(GENDERS), vip: z.boolean(),
   country: text, state: text, city: text, zip: text, address: text, idType: z.enum(ID_TYPES, `Identity must be ${ID_TYPES.filter(Boolean).join(", ")} or empty`), idNumber: z.string().max(80, "ID detail is too long"),
 });
+/** Made by the window, so the same window sent twice is saved once. */
+export const once = z.uuid().optional();
 export const booking = z.object({
   checkIn: day("Check-In Date"), checkOut: day("Check-Out Date"), roomTypeId: id,
   roomId: z.union([z.literal("").transform(() => null), z.null(), id]),
@@ -32,11 +34,11 @@ export const booking = z.object({
 });
 export const seen = booking.pick({ checkIn: true, checkOut: true, roomTypeId: true, roomId: true, rate: true });
 export const was = booking.pick({ pax: true, mealPlan: true, segment: true, paymentMode: true, billTo: true, specialRequest: true, guest: true, extraGuests: true });
-export const payment = z.object({ type: z.enum(PAYMENT_TYPES), amount: positive(), details: text, comments: text });
+export const payment = z.object({ type: z.enum(PAYMENT_TYPES), amount: positive(), details: text, comments: text, once });
 export const many = z.object({
   kind: z.enum(["Multi Booking", "Groups"]), name: z.string().max(120), phone: z.string().max(40), roomTypeId: id,
-  rooms: count("#Rooms", 200), checkIn: day("Check-In Date"), checkOut: day("Check-Out Date"),
+  rooms: count("#Rooms", 200), checkIn: day("Check-In Date"), checkOut: day("Check-Out Date"), once,
 });
-export const service = z.object({ name: z.enum(SERVICES), qty: count("Qty", 1000), amount: positive() });
-export const expense = z.object({ category: z.enum(EXPENSE_CATEGORIES), date: day("Expense Date"), type: z.enum(PAYMENT_TYPES), amount: positive(), invoiceNo: text, details: text });
-export const deposit = z.object({ name: z.string().trim().min(1, "Name is required").max(120), date: day(), type: z.enum(PAYMENT_TYPES), amount: positive(), details: text });
+export const service = z.object({ name: z.enum(SERVICES), qty: count("Qty", 1000), amount: positive(), once });
+export const expense = z.object({ category: z.enum(EXPENSE_CATEGORIES), date: day("Expense Date"), type: z.enum(PAYMENT_TYPES), amount: positive(), invoiceNo: text, details: text, once });
+export const deposit = z.object({ name: z.string().trim().min(1, "Name is required").max(120), date: day(), type: z.enum(PAYMENT_TYPES), amount: positive(), details: text, once });

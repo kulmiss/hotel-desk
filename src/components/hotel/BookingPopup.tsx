@@ -45,7 +45,7 @@ export function useBookingActions() {
     addService: (b: Booking) => form({
       title: "Add Service", values: { name: SERVICES[0], qty: "1", amount: "" }, done: h.changed,
       fields: [{ key: "name", label: "Name", kind: "select", options: SERVICES }, { key: "qty", label: "Qty", kind: "number" }, { key: "amount", label: `Amount for one (${h.hotel.currency})`, kind: "number" }],
-      submit: (v) => addServiceAction(slug, { id: b.id, service: v as Parameters<typeof addServiceAction>[1]["service"] }),
+      submit: (v, once) => addServiceAction(slug, { id: b.id, service: { ...v, once } as Parameters<typeof addServiceAction>[1]["service"] }),
     }),
     exchange: async (b: Booking) => {
       const r = await attempt(() => exchangeOptionsAction(slug, { id: b.id }));

@@ -39,7 +39,7 @@ A cancelled or no-show booking has no balance. A payment can never be more than 
 
 Payments are recorded by hand as Cash, Ebirr or Cbe. The app does not take money online. Each payment gets the hotel's next receipt number.
 
-A saved payment or expense cannot be edited or deleted, so take care before saving. A **deposit** is a payment that does not belong to a booking.
+A saved payment or expense cannot be edited or deleted, so take care before saving. If the internet drops just after saving, Submit can be pressed again in the same window: the server knows it is the same payment (`once`) and saves it once. A **deposit** is a payment that does not belong to a booking.
 
 ## Uploading files
 

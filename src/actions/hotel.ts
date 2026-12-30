@@ -33,7 +33,7 @@ export const exchangeOptionsAction = hotelAction([["Reservation", "edit"]], byId
 export const unpaidAction = hotelAction([["Payments", "add"]], z.object({}), async (ctx) => ({ data: [...(await payments.unpaid(ctx))] }), { reads: true });
 
 // ----- bookings
-export const createBookingAction = hotelAction([["Reservation", "add"]], f.booking, async (ctx, i) => ({ message: "Reservation created", data: await bookings.createBooking(ctx, i) }));
+export const createBookingAction = hotelAction([["Reservation", "add"]], f.booking.extend({ once: f.once }), async (ctx, { once, ...i }) => ({ message: "Reservation created", data: await bookings.createBooking(ctx, i, once) }));
 export const createManyAction = hotelAction([["Reservation", "add"]], f.many, async (ctx, i) => ({ message: `${await bookings.createMany(ctx, i)} rooms reserved`, ...none }));
 export const editBookingAction = hotelAction([["Reservation", "edit"]], byId.extend({ booking: f.booking, seen: f.seen.optional(), was: f.was.optional() }), async (ctx, i) => {
   await bookings.editBooking(ctx, i.id, i.booking, i.seen, i.was);
