@@ -1,5 +1,6 @@
 "use client";
 import { APP_NAME } from "@/config/app";
+import { num } from "@/lib/money";
 
 export type Cell = string | number;
 export type Sheet = { title: string; head: string[]; rows: Cell[][]; foot?: Cell[]; numeric: boolean[] };
@@ -23,7 +24,7 @@ export async function toExcel(s: Sheet) {
   await write(data, { columns: s.head.map((h, i) => ({ width: Math.min(40, Math.max(h.length, ...s.rows.slice(0, 200).map((r) => String(r[i] ?? "").length)) + 2) })) })
     .toFile(`${fileName(s.title)}.xlsx`);
 }
-const show = (v: Cell) => (typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v);
+const show = (v: Cell) => (typeof v === "number" ? num(v) : v);
 
 export async function toPdf(s: Sheet) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);

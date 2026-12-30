@@ -34,15 +34,20 @@ function text<R>(c: Column<R>, r: R) {
   return v == null ? "" : typeof v === "number" ? num(v) : v;
 }
 
-/** What a search looks through. Dates and amounts are slow to write out, so a row is written once and not again for every letter. */
+/** What a search looks through. Dates and amounts are slow to write out, so a cell is written when it is first needed and not again for every letter. */
 type Words = { shown: string; number: string };
 const written = new WeakMap<object, WeakMap<object, Words[]>>();
-function wordsOf<R>(columns: Column<R>[], r: R): Words[] {
+function wordsOf<R>(columns: Column<R>[], r: R) {
   let rows = written.get(columns);
   if (!rows) written.set(columns, (rows = new WeakMap()));
-  let list = rows.get(r as object);
-  if (!list) rows.set(r as object, (list = columns.map((c) => { const v = c.value(r); return { shown: text(c, r), number: typeof v === "number" ? String(v) : "" }; })));
-  return list;
+  let cells = rows.get(r as object);
+  if (!cells) rows.set(r as object, (cells = []));
+  const row = cells;
+  return (i: number) => {
+    if (row[i]) return row[i];
+    const v = columns[i].value(r);
+    return (row[i] = { shown: text(columns[i], r), number: typeof v === "number" ? String(v) : "" });
+  };
 }
 /** 3,800 is also found by typing 3800, and a phone however its digits are written. */
 const finder = (typed: string) => {
@@ -63,8 +68,8 @@ export function DataTable<R>({ title, columns, rows, rowKey, actions, size: firs
   const found = useMemo(() => {
     const hit = finder(q), active = Object.entries(filters).filter(([, v]) => v).map(([i, v]) => ({ i: +i, v, hit: finder(v) }));
     const list = !q.trim() && !active.length ? [...rows] : rows.filter((r) => {
-      const cells = wordsOf(columns, r);
-      return (!q.trim() || cells.some(hit)) && active.every((f) => (columns[f.i].pick ? cells[f.i].shown === f.v : f.hit(cells[f.i])));
+      const cell = wordsOf(columns, r);
+      return (!q.trim() || columns.some((_, i) => hit(cell(i)))) && active.every((f) => (columns[f.i].pick ? cell(f.i).shown === f.v : f.hit(cell(f.i))));
     });
     const c = sort && columns[sort.col];
     if (!c) return list;
