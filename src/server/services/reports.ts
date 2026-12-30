@@ -40,12 +40,14 @@ export const report = (ctx: HotelContext, i: { kind: ReportKind; from: string; t
   const real = tx`status not in ('Cancelled', 'No Show')`, touches = tx`check_in <= ${to} and check_out >= ${from}`;
   // a guest who is late to leave is in the hotel until today
   const late = today(ctx) >= from ? tx`status = 'Checked in' and check_in <= ${to}` : tx`false`;
+  // and still has to leave today
+  const due = today(ctx) >= from && today(ctx) <= to ? tx`status = 'Checked in' and check_out < ${from}` : tx`false`;
   const where = {
     "Arrival Report": tx`check_in between ${from} and ${to} and ${real}`,
-    "Departure Report": tx`check_out between ${from} and ${to} and ${real}`,
+    "Departure Report": tx`((check_out between ${from} and ${to} and ${real}) or (${due}))`,
     "Night Audit Report": tx`((status in ('Checked in', 'Checked out') and check_in <= ${to} and check_out > ${from}) or (${late}))`,
     "Police Enquiry Report": tx`((status in ('Checked in', 'Checked out') and ${touches}) or (${late}))`,
-    "Complimentary Rooms": tx`complimentary and ${real} and ${touches}`,
+    "Complimentary Rooms": tx`complimentary and ((${real} and ${touches}) or (${late}))`,
     "No Show Report": tx`status = 'No Show' and ${touches}`,
   }[kind];
   const rows = await tx<Booking[]>`select * from booking_rows where ${where} ${i.status === "All" ? tx`` : tx`and status = ${i.status}`} order by check_in, room_no`;
@@ -77,7 +79,7 @@ export const dashboard = (ctx: HotelContext) => inHotel(ctx, async (tx) => {
   const bookings = await tx<Booking[]>`select * from booking_rows where (status = 'Checked in') or (check_in = ${now} and status in ('Assigned', 'Unassigned'))
     or (check_out = ${now} and status = 'Checked out') or (status = 'Assigned' and check_in <= ${now} and check_out > ${now})`;
   const inHouse = bookings.filter((b) => b.status === "Checked in"), paying = inHouse.filter((b) => !b.complimentary);
-  const arrivals = bookings.filter((b) => b.checkIn === now && b.status !== "Checked out");
+  const arrivals = bookings.filter((b) => b.checkIn === now);
   const leaving = bookings.filter((b) => (b.checkOut <= now && b.status === "Checked in") || (b.checkOut === now && b.status === "Checked out"));
   const [{ received }] = await tx<{ received: number }[]>`select coalesce(sum(amount), 0) as received from payments where paid_at >= ${startOf(tx, ctx, now)}`;
   const months = await tx<{ month: number; amount: number }[]>`
@@ -87,7 +89,7 @@ export const dashboard = (ctx: HotelContext) => inHotel(ctx, async (tx) => {
   return {
     today: now, year, rooms: ids.length, inHouse: inHouse.length, counts: count(ids),
     adr: paying.length ? round2(sum(paying, (b) => b.rate) / paying.length) : 0,
-    arrivals: { total: arrivals.length, done: arrivals.filter((b) => b.status === "Checked in").length },
+    arrivals: { total: arrivals.length, done: arrivals.filter((b) => ["Checked in", "Checked out"].includes(b.status)).length },
     departures: { total: leaving.length, done: leaving.filter((b) => b.status === "Checked out").length },
     freeByType: types.map((t) => ({ name: t.name, free: count(t.rooms.map((r) => r.id)).available })),
     received, balance: sum(inHouse, (b) => b.balance),

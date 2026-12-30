@@ -141,7 +141,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
 export function FilterForm({ fields, values, children, width = 130, submitLabel = "Submit", flat }: {
   fields: FieldDef[]; values: Values; children?: ReactNode; width?: number; submitLabel?: string; flat?: boolean;
 }) {
-  const [v, setV] = useState(values), id = useId();
+  const [v, setV] = useState(values), id = useId(), now = JSON.stringify(values), [shown, setShown] = useState(now);
+  // the same screen opened again from the menu shows other days, so the boxes must say so
+  if (now !== shown) { setShown(now); setV(values); }
   return (
     <form className="filt" method="get" style={flat ? { background: "#fff", boxShadow: "none" } : undefined}>
       <div style={{ flex: "1 1 460px" }}><Fields defs={fields} values={v} set={(k, x) => setV({ ...v, [k]: x })} width={width} /></div>

@@ -148,6 +148,14 @@ describe("signing in", () => {
     await auth.signOut(one);
     expect(await auth.findSession(one)).toBeNull();
   });
+  it("a password reset wins over a change that had already started", async () => {
+    const name = `reset.${process.pid}`;
+    await addUser(a, "Manager", name);
+    const { token } = await auth.signIn(name, PASSWORD, false), { id } = (await auth.findSession(token))!;
+    const change = auth.changePassword(id, token, PASSWORD, "their-password-1");
+    await db()`update users set password_hash = 'reset meanwhile' where id = ${id}`;
+    await refused(change, "Current Password is wrong");
+  });
   it("usernames, Hotel IDs and the Hotel Admin role are protected", async () => {
     await refused(addUser(a, "Manager", a.username), "already used");
     await refused(addUser(a, "Manager", "has space"), "no spaces");

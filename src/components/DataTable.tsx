@@ -104,7 +104,7 @@ export function DataTable<R>({ title, columns, rows, rowKey, actions, size: firs
               {c.pick ? (
                 <select className="dt-i" value={filters[i] ?? ""} onChange={(e) => { setFilters({ ...filters, [i]: e.target.value }); setPage(0); }}>
                   <option value="">All</option>
-                  {[...new Set(rows.map((r) => text(c, r)))].filter(Boolean).sort().map((v) => <option key={v}>{v}</option>)}
+                  {[...new Set([filters[i] ?? "", ...rows.map((r) => text(c, r))])].filter(Boolean).sort().map((v) => <option key={v}>{v}</option>)}
                 </select>
               ) : <input className="dt-i" value={filters[i] ?? ""} onChange={(e) => { setFilters({ ...filters, [i]: e.target.value }); setPage(0); }} />}
             </label>
