@@ -16,7 +16,7 @@ Changing your own password signs out your other devices. When the superadmin res
 - Disabling a username or suspending a hotel ends its sessions at once.
 
 ::: warning Real use needs HTTPS
-With `npm start`, the session cookie is sent only over HTTPS. On a plain `http://` address other than `localhost`, signing in will not work.
+With `npm start`, the session cookie is sent only over HTTPS. On a plain `http://` address other than `localhost`, signing in will not work. Safari refuses it on `localhost` too, so use another browser there.
 :::
 
 ## Permissions

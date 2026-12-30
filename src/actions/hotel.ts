@@ -8,6 +8,7 @@ import * as payments from "@/server/services/payments";
 import * as reports from "@/server/services/reports";
 import * as rooms from "@/server/services/rooms";
 import { csvRecords } from "@/lib/csv";
+import { isDay } from "@/lib/dates";
 import { UserError } from "@/lib/result";
 import type { Permissions } from "@/lib/permissions";
 import { allows } from "@/lib/permissions";
@@ -113,23 +114,29 @@ const check = <T,>(n: number, schema: z.ZodType<T>, value: unknown) => {
   if (!r.success) throw new UserError(`Row ${n + 2}: ${r.error.issues[0].message}`);
   return r.data;
 };
+/** Excel shows a long number as 2.5E+11 and saves only that, so the real phone or ID is gone from the file. */
+const whole = (n: number, label: string, v = "") => {
+  if (/^\d([.,]\d+)?E\+\d+$/i.test(v)) throw new UserError(`Row ${n + 2}: Excel shortened the ${label} to ${v}. Set that column to Text in Excel and type it again`);
+  return v;
+};
 export const uploadGuestsAction = hotelAction([["Guests", "edit"]], csv, async (ctx, i) => {
   const list = rows(i.csv, ["Name", "Phone"], 5000).map((r, n) => check(n, f.guest.refine((g) => g.name, "Name is required"), {
-    name: r.name, phone: r.phone, email: r.email ?? "", dateOfBirth: "", gender: "", vip: false, country: r.country ?? "", state: "", city: r.city ?? "",
-    zip: "", address: r.address ?? "", idType: r.identity ?? "", idNumber: r["photo id"] ?? "",
+    name: r.name, phone: whole(n, "Phone", r.phone), email: r.email ?? "", dateOfBirth: "", gender: "", vip: false, country: r.country ?? "", state: "", city: r.city ?? "",
+    zip: "", address: r.address ?? "", idType: r.identity ?? "", idNumber: whole(n, "Photo ID", r["photo id"]),
   }));
   return { message: `${await guests.importGuests(ctx, list)} guests uploaded`, ...none };
 });
 const empty = (v: unknown) => (v === "" ? null : v);
+const csvDay = (label: string) => z.string().refine(isDay, `${label} must look like 2026-12-28`);
 const bookingRow = z.object({
   name: z.string().min(1, "Customer Name is required").max(120), phone: z.string().max(40), email: z.union([z.literal(""), z.email("Email is not valid")]),
   roomType: z.string().min(1, "Category is required"), room: z.preprocess(empty, z.coerce.number("Room No. is not a number").int("Room No. is not a number").nullable()),
-  checkIn: f.day("CheckIn"), checkOut: f.day("CheckOut"), rate: z.preprocess(empty, z.nullable(f.positive("Rate"))), pax: f.booking.shape.pax,
+  checkIn: csvDay("CheckIn"), checkOut: csvDay("CheckOut"), rate: z.preprocess(empty, z.nullable(f.positive("Rate"))), pax: f.booking.shape.pax,
 });
 export const uploadBookingsAction = hotelAction([["Reservation", "add"]], csv, async (ctx, i) => {
   const list = rows(i.csv, ["Customer Name", "CheckIn", "CheckOut", "Category"], 500).map((r, n) => check(n, bookingRow, {
-    name: r["customer name"], phone: r.phone ?? "", email: r.email ?? "", roomType: r.category, room: r["room no."] ?? "",
-    checkIn: r.checkin, checkOut: r.checkout, rate: r.rate ?? "", pax: r.guests || "1",
+    name: r["customer name"], phone: whole(n, "Phone", r.phone), email: r.email ?? "", roomType: r.category, room: r["room no."] ?? "",
+    checkIn: r.checkin, checkOut: r.checkout, rate: (r.rate ?? "").replace(/,(?=\d{3}(\D|$))/g, ""), pax: r.guests || "1",
   }));
   return { message: `${await bookings.importBookings(ctx, list)} bookings uploaded`, ...none };
 });

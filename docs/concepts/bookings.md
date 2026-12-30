@@ -50,4 +50,4 @@ Guests and bookings can be uploaded as CSV files. If one row is wrong, the messa
 | Guests | Name, Phone | 5,000 |
 | Bookings | Customer Name, CheckIn, CheckOut, Category | 500 |
 
-Dates are written as `2026-12-28`, and Category is the room type.
+Dates are written as `2026-12-28`, and Category is the room type. Excel changes dates and long numbers when it saves a CSV file. Set those columns to Text before you type in them.
