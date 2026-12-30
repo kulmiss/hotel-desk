@@ -8,7 +8,7 @@ import { useHotel } from "@/components/hotel/HotelProvider";
 import { useUI } from "@/components/ui";
 import { addDays, daysBetween, shortDay, showDay, showTime, weekday } from "@/lib/dates";
 import { money } from "@/lib/money";
-import { allRooms, countRooms, maintenanceOn, stayOn } from "@/lib/occupancy";
+import { allRooms, countRooms, inRoom, maintenanceOn, stayOn } from "@/lib/occupancy";
 import { COLOURS, lookOf, type Booking, type Maintenance, type RoomType } from "@/lib/types";
 
 const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -71,7 +71,7 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
                       const label = `New Reservation, room ${r.number}, ${showDay(d)}`, taken = !!stayOn(bookings, r.id, d, today) || !!maintenanceOn(maintenance, r.id, d);
                       return <button key={d} type="button" className="cell" aria-label={label} title={add ? label : undefined} disabled={!add} onClick={() => (taken ? say(`Room ${r.number} is not available on ${showDay(d)}`) : h.newBooking({ roomId: r.id, checkIn: d }))} />;
                     })}
-                    {longestFirst(bookings.filter((b) => b.roomId === r.id)).map((b) => {
+                    {longestFirst(inRoom(bookings, r.id)).map((b) => {
                       // a guest who is late to leave is drawn until today
                       const late = b.status === "Checked in" && b.checkOut < today, p = place(b.checkIn, late ? today : b.checkOut, 0.5);
                       if (!p) return null;
@@ -79,7 +79,7 @@ export function StayView({ start, days, today, types, bookings, maintenance }: {
                       return <button key={b.id} type="button" className="bar" onClick={() => h.openBooking(b.id)} title={`${b.guestName}, ${look}, ${showDay(b.checkIn)} to ${showDay(b.checkOut)}, Balance ${money(b.balance, h.hotel.currency)}`}
                         style={{ ...p, background: COLOURS[look][0], borderTopColor: owes ? "#8e1010" : COLOURS[look][0], opacity: words && !`${b.guestName} ${r.number}`.toLowerCase().includes(words) ? 0.25 : 1 }}>{b.guestName}</button>;
                     })}
-                    {maintenance.filter((m) => m.roomId === r.id).map((m) => { const p = place(m.fromDate, m.toDate, 0); return p && <button key={m.id} type="button" className="bar" title={m.reason} onClick={() => repair(m)} style={{ ...p, background: COLOURS.Maintenance[0], borderTopColor: COLOURS.Maintenance[0] }}>Maintenance</button>; })}
+                    {inRoom(maintenance, r.id).map((m) => { const p = place(m.fromDate, m.toDate, 0); return p && <button key={m.id} type="button" className="bar" title={m.reason} onClick={() => repair(m)} style={{ ...p, background: COLOURS.Maintenance[0], borderTopColor: COLOURS.Maintenance[0] }}>Maintenance</button>; })}
                   </div>
                 </div>
               ))}
